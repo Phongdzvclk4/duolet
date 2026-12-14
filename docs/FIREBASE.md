@@ -35,7 +35,7 @@ Kiểm tra thay đổi firebase.json, Gradle và native config; chọn đúng ap
 3. Storage chỉ cần khi triển khai ảnh. Rules hiện chặn mọi truy cập.
 4. Functions mặc định `asia-southeast1`; backend sau này phải cùng region, hoặc truyền `--dart-define=FUNCTIONS_REGION=...`.
 
-Đăng ký thành công sẽ vào màn chính. Cấu hình Firebase không tự triển khai ghép cặp/chat/ảnh/streak/push.
+Đăng ký thành công sẽ vào màn chính Firebase. Luồng ghép cặp/chat/ảnh/streak hiện chạy local qua LocalSessionController; cần backend/repository Firebase riêng. Không port đồng hồ mô phỏng hoặc quyền đổi hồ sơ local vào production.
 
 ## Android Studio
 
@@ -44,7 +44,7 @@ Kiểm tra thay đổi firebase.json, Gradle và native config; chọn đúng ap
 - Xác nhận `android/app/google-services.json` khớp applicationId và native Gradle đã được FlutterFire cấu hình. Nếu phải thêm Google Services plugin thủ công, dùng hướng dẫn FlutterFire hiện tại.
 - Emulator có Google Play hoặc điện thoại có Play Services. Email/password không cần SHA fingerprint; thêm SHA debug/release khi triển khai Google Sign-In/phone auth.
 - Khi làm push: xin quyền Android 13+ có chủ đích bằng FirebaseMessaging.requestPermission, tạo icon/channel và xử lý tap/deep link.
-- Camera chưa triển khai: khi thêm package cần quyền, xử lý từ chối và lifecycle. Không bật quyền chưa dùng.
+- Camera đã triển khai local, enableAudio=false, có quyền CAMERA và xử lý từ chối/lifecycle. Firebase upload/metadata chưa nối.
 
 ## iOS — cần Mac + Xcode
 

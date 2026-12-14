@@ -5,6 +5,9 @@ import 'package:couple_app/features/games/data/personal_list_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:couple_app/features/local/data/local_store.dart';
+
+import 'support/memory_local_store.dart';
 
 void main() {
   testWidgets('Local home opens games and reveals a truth card', (
@@ -13,12 +16,17 @@ void main() {
     _usePhoneSize(tester);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [personalFoodProvider.overrideWith(_MemoryFoods.new)],
+        overrides: [
+          personalFoodProvider.overrideWith(_MemoryFoods.new),
+          localStoreProvider.overrideWithValue(MemoryLocalStore()),
+        ],
         child: const CoupleApp(),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Bản local • chưa kết nối Firebase'), findsOneWidget);
+    await tester.ensureVisible(find.text('Góc vui chơi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Góc vui chơi'));
     await tester.pumpAndSettle();
     expect(find.text('Hôm nay ăn gì?'), findsOneWidget);
@@ -40,10 +48,15 @@ void main() {
     _usePhoneSize(tester);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [personalFoodProvider.overrideWith(_MemoryFoods.new)],
+        overrides: [
+          personalFoodProvider.overrideWith(_MemoryFoods.new),
+          localStoreProvider.overrideWithValue(MemoryLocalStore()),
+        ],
         child: const CoupleApp(),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Góc vui chơi'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Góc vui chơi'));
     await tester.pumpAndSettle();
@@ -67,6 +80,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          localStoreProvider.overrideWithValue(MemoryLocalStore()),
           firebaseBootstrapProvider.overrideWith((ref) async {
             if (attempts++ == 0) throw StateError('test failure');
           }),

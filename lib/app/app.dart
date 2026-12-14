@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers/firebase_providers.dart';
 import '../core/widgets/status_view.dart';
+import '../features/local/application/local_session_controller.dart';
 import 'app_router.dart';
 import 'app_theme.dart';
 
@@ -31,6 +32,27 @@ class CoupleApp extends ConsumerWidget {
           ),
         ),
       );
+    }
+    if (ref.watch(demoModeProvider)) {
+      final local = ref.watch(localSessionProvider);
+      if (!local.hasValue || local.hasError) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme,
+          home: Scaffold(
+            body: local.when(
+              loading: () => const StatusView(loading: true),
+              error: (_, stack) => StatusView(
+                title: 'Không thể đọc dữ liệu local',
+                message:
+                    'Dữ liệu không bị tự xóa. Kiểm tra bộ nhớ máy và thử lại.',
+                onRetry: () => ref.invalidate(localSessionProvider),
+              ),
+              data: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        );
+      }
     }
     return MaterialApp.router(
       title: 'Gần nhau',

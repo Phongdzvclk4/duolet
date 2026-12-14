@@ -8,6 +8,12 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/games/presentation/games_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/pairing/presentation/pairing_screen.dart';
+import '../features/pairing/presentation/local_pairing_screen.dart';
+import '../features/home/presentation/local_home_screen.dart';
+import '../features/chat/presentation/chat_screen.dart';
+import '../features/moments/presentation/moments_screen.dart';
+import '../features/moments/presentation/camera_screen.dart';
+import '../features/local/application/local_session_controller.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final isDemo = ref.read(demoModeProvider);
@@ -15,12 +21,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref.listen(authStateProvider, (_, next) => refresh.refresh());
   ref.listen(activeCoupleIdProvider, (_, next) => refresh.refresh());
+  if (isDemo) ref.listen(localSessionProvider, (_, next) => refresh.refresh());
 
   final router = GoRouter(
     initialLocation: '/',
     refreshListenable: refresh,
     redirect: (context, state) {
-      if (isDemo) return null;
+      if (isDemo) {
+        final path = state.uri.path;
+        if (path == '/login' || path == '/session') return '/';
+        if (path == '/chat' || path == '/moments' || path == '/camera') {
+          final local = ref.read(localSessionProvider).asData?.value;
+          if (local == null) return '/';
+          if (local.activeCouple == null) return '/pairing';
+        }
+        return null;
+      }
       final auth = ref.read(authStateProvider);
       final path = state.uri.path;
       // Local mini-games remain usable even if the auth service is unavailable.
@@ -32,7 +48,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final public = path == '/login' || path == '/games';
       if (!loggedIn && !public) return '/login';
       if (loggedIn && (path == '/login' || path == '/session')) return '/';
-      if (path == '/chat' || path == '/moments') {
+      if (path == '/chat' || path == '/moments' || path == '/camera') {
         final couple = ref.read(activeCoupleIdProvider);
         if (couple.isLoading || couple.hasError) return '/';
         if (couple.asData?.value == null) return '/pairing';
@@ -40,24 +56,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (_, state) => const HomeScreen()),
+      GoRoute(
+        path: '/',
+        builder: (_, state) =>
+            isDemo ? const LocalHomeScreen() : const HomeScreen(),
+      ),
       GoRoute(path: '/login', builder: (_, state) => const LoginScreen()),
       GoRoute(path: '/games', builder: (_, state) => const GamesScreen()),
-      GoRoute(path: '/pairing', builder: (_, state) => const PairingScreen()),
+      GoRoute(
+        path: '/pairing',
+        builder: (_, state) =>
+            isDemo ? const LocalPairingScreen() : const PairingScreen(),
+      ),
       GoRoute(path: '/session', builder: (_, state) => const _SessionScreen()),
       GoRoute(
         path: '/chat',
-        builder: (_, state) => const _PendingScreen(
-          title: 'Trò chuyện',
-          message: 'Chat realtime sẽ được nối ở bước tiếp theo.',
-        ),
+        builder: (_, state) => isDemo
+            ? const ChatScreen()
+            : const _PendingScreen(
+                title: 'Trò chuyện',
+                message: 'Chat realtime sẽ được nối ở bước tiếp theo.',
+              ),
       ),
       GoRoute(
         path: '/moments',
-        builder: (_, state) => const _PendingScreen(
-          title: 'Khoảnh khắc',
-          message: 'Chụp và gửi ảnh sẽ được nối ở bước tiếp theo.',
-        ),
+        builder: (_, state) => isDemo
+            ? const MomentsScreen()
+            : const _PendingScreen(
+                title: 'Khoảnh khắc',
+                message: 'Chụp và gửi ảnh sẽ được nối ở bước tiếp theo.',
+              ),
+      ),
+      GoRoute(
+        path: '/camera',
+        builder: (_, state) => isDemo
+            ? const CameraScreen()
+            : const _PendingScreen(
+                title: 'Camera',
+                message: 'Luồng ảnh Firebase chưa được kết nối.',
+              ),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

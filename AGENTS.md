@@ -5,6 +5,7 @@
 - Default is explicit local DEMO_MODE=true. Never silently fall back to demo after a Firebase error.
 - Keep all user-facing text in Vietnamese and handle loading, empty, error, retry.
 - Pair/unpair and streak writes must use trusted backend transactions, with idempotency and a fixed server-side day boundary.
+- DEMO_MODE local simulations use one serialized file snapshot and a UTC+7 test clock; this is explicitly not backend enforcement. Keep demo data/roles/clock out of Firebase mode.
 - Client route guards are UX only; Firestore/Storage rules enforce authorization.
 - Run dart format lib test, flutter analyze, flutter test for application logic changes.
 - Update docs/HANDOFF.md with completed work, verification, and remaining work.
