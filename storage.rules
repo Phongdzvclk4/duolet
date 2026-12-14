@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Do not enable uploads until couple membership checks are implemented.
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

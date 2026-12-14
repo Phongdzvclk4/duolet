@@ -1,0 +1,20 @@
+[
+  {"level": 1, "kind": "truth", "text": "Món ăn nào khiến bạn vui ngay lập tức?"},
+  {"level": 1, "kind": "truth", "text": "Kể một kỷ niệm khiến bạn bật cười gần đây."},
+  {"level": 1, "kind": "truth", "text": "Bạn muốn đi đâu trong buổi hẹn cuối tuần?"},
+  {"level": 1, "kind": "dare", "text": "Hát một câu trong bài hát yêu thích."},
+  {"level": 1, "kind": "dare", "text": "Tạo dáng như một nhân vật hoạt hình trong 5 giây."},
+  {"level": 1, "kind": "dare", "text": "Khen người bên cạnh bằng ba từ."},
+  {"level": 2, "kind": "truth", "text": "Điều nhỏ bé nào khiến bạn cảm thấy được quan tâm?"},
+  {"level": 2, "kind": "truth", "text": "Có thói quen nào bạn muốn hai người cùng xây dựng?"},
+  {"level": 2, "kind": "truth", "text": "Bạn muốn được động viên thế nào khi mệt?"},
+  {"level": 2, "kind": "dare", "text": "Nói một lời cảm ơn cụ thể với người cùng chơi."},
+  {"level": 2, "kind": "dare", "text": "Kể một câu chuyện bằng nét mặt để mọi người đoán."},
+  {"level": 2, "kind": "dare", "text": "Lên ý tưởng cho một buổi hẹn không dùng điện thoại."},
+  {"level": 3, "kind": "truth", "text": "Bạn muốn người ấy hiểu thêm điều gì về mình?"},
+  {"level": 3, "kind": "truth", "text": "Ranh giới cá nhân nào giúp bạn thấy an toàn?"},
+  {"level": 3, "kind": "truth", "text": "Một ước mơ bạn muốn chia sẻ là gì?"},
+  {"level": 3, "kind": "dare", "text": "Chia sẻ một điều bạn trân trọng ở mối quan hệ này."},
+  {"level": 3, "kind": "dare", "text": "Viết một lời nhắn động viên cho phiên bản tương lai của hai bạn."},
+  {"level": 3, "kind": "dare", "text": "Cùng đề xuất một điều cả hai muốn thử trong tháng tới."}
+]
