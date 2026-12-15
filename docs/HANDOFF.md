@@ -1,5 +1,15 @@
 # Bàn giao annrh 0.3.0 — 14/12/2026
 
+## Phá tàu 5 chiếc và offline hai người — 15/12/2026
+
+Phá tàu mặc định chế độ Offline 2 người/1 máy, không cần ghép đôi và không gọi repository game trong ván offline. Người 1 giấu trước rồi chuyển máy có màn che, người 2 giấu sau; khi cả hai xong mới bắt đầu bắn. Mỗi phát bắn đổi lượt, kể cả trúng, với màn che và xác nhận người nhận máy. Không cho bắn lại ô đã bắn. Trúng đủ 17 ô của 5 tàu đối thủ là thắng, sau đó mở cả hai bản đồ. Game offline giữ trong state màn hình; thoát game hoặc đổi chế độ sẽ bắt đầu lại, chưa có lưu ván dở. App vẫn dùng luồng đăng nhập chung khi vào ứng dụng.
+
+Hạm đội đúng 2/3/3/4/5 ô: 1 tàu 2 ô, 2 tàu 3 ô, 1 tàu 4 ô, 1 tàu 5 ô. Vẽ nguyên con tàu top-down (thân/mũi tàu, boong, tháp pháo), không tô các khối ô rời. Có danh sách 5 tàu và số đã đặt; long-press kéo từ danh sách hoặc nhấc lại tàu đã đặt, nút xoay ngang/dọc, preview vị trí; không chồng tàu hoặc vượt biên. Khi xoay tại chỗ không đủ chỗ, giữ nguyên tàu và hướng, báo rõ lý do. Có thể chọn tàu rồi chạm ô để đặt thay cho thao tác kéo.
+
+Giữ Bot và Online, áp dụng 5 tàu, chuyển setup host→guest, chỉ đạn thường một ô. Payload fleetVersion=2 và roundId; sau bắn giữ nguyên metadata. Tọa độ serialize theo roster, không sort/ghép tàu kề nhau. validateFleet kiểm đủ 17 ô duy nhất và từng tàu thẳng. Phòng 4 tàu cũ cần tạo ván mới, không chuyển ngầm. Reset online giữ host/guest để tương thích RPC Supabase; bảo mật online vẫn theo giới hạn đã ghi trong SUPABASE.md, chưa phải engine chống gian lận server.
+
+Kiểm chứng: 28 unit/widget tests đạt, live cloud test skip mặc định. Test mới gồm 100 fleet ngẫu nhiên hợp lệ, giới hạn/chồng ô, giữ kéo từ kho tàu và kéo lại tàu trên bản đồ, xoay bị chặn ở biên, metadata sau phát bắn, hai người giấu tàu với màn che, bắn lặp không đổi lượt, chơi trọn ván tới người 1 thắng 17/17. Không thêm package hoặc ảnh mạng.
+
 ## Chat, đăng ảnh và kỷ niệm — 15/12/2026
 
 Giữ một MaterialApp.router sau bootstrap, không thay cả cây điều hướng khi snapshot realtime lỗi/loading. Auth UID stream distinct; lỗi đồng bộ tạm thời giữ snapshot cùng UID và hiển thị SnackBar thử lại. SupabaseRepository chủ động refresh session sau RPC ghi để chat/ảnh không phải chờ Realtime. Ảnh dùng uploadBinary, tắt retry ẩn của Storage, có timeout và giữ UUID/object bất biến cho thử lại; query session có timeout để không khóa vòng refresh vô hạn. Camera giữ preview khi lỗi; tải media có giới hạn chờ. Đã kiểm thử Flutter SDK thật trên cloud: gửi 3 tin/phản hồi liên tiếp, publish JPEG và đọc bytes giải mã được, streak và unpair; fixture dọn đúng UID.

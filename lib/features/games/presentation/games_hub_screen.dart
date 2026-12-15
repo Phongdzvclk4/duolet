@@ -52,9 +52,9 @@ class GamesHubScreen extends StatelessWidget {
           _GameTile(
             icon: Icons.directions_boat_outlined,
             accent: const Color(0xFF2B679B),
-            tag: 'Online 2 người / Đấu Bot',
+            tag: 'Offline 2 người / Online / Bot',
             title: 'Phá tàu (Battleship)',
-            description: 'Đặt hạm đội xoay ngang/dọc, dùng đạn thường, đạn nổ 3×3 hoặc đạn đôi bắn đối thủ realtime.',
+            description: 'Giữ kéo và xoay 5 con tàu để giấu. Chơi hai người trên một máy, che bàn khi chuyển lượt, bắn từng ô để đánh chìm hạm đội đối phương.',
             onTap: () => context.push('/games/battleship'),
           ),
           const SizedBox(height: 12),

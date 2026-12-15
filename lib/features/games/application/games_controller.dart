@@ -120,20 +120,22 @@ class GamesController extends Notifier<AsyncValue<void>> {
             );
       });
 
-  Future<bool> startBattleshipRoom() => _guard((ctx) async {
+  Future<bool> startBattleshipRoom({GameRoom? previous}) => _guard((ctx) async {
+    if (previous != null && previous.coupleId != ctx.coupleId) {
+      throw const LocalFailure('Kết nối đã thay đổi. Hãy mở lại phòng chơi.');
+    }
+    final host = previous?.hostId ?? ctx.meId;
+    final guest = previous?.guestId ?? ctx.partnerId;
     final room = GameRoom(
       id: GameKind.battleship.wire,
       coupleId: ctx.coupleId,
       kind: GameKind.battleship,
       status: GameRoomStatus.setup,
-      hostId: ctx.meId,
-      guestId: ctx.partnerId,
-      turnUserId: ctx.meId,
+      hostId: host,
+      guestId: guest,
+      turnUserId: host,
       updatedAt: DateTime.now().toUtc(),
-      payload: BattleshipEngine.emptyPayload(
-        hostId: ctx.meId,
-        guestId: ctx.partnerId,
-      ),
+      payload: BattleshipEngine.emptyPayload(hostId: host, guestId: guest),
     );
     await ref.read(gamesRepositoryProvider).saveRoom(room);
   });
@@ -149,6 +151,15 @@ class GamesController extends Notifier<AsyncValue<void>> {
           roomId: room.id,
           expectedRevision: room.revision,
           transform: (current) {
+            if (current.status != GameRoomStatus.setup ||
+                current.turnUserId != ctx.meId) {
+              throw const LocalFailure('Chưa đến lượt giấu tàu của bạn.');
+            }
+            if (!BattleshipEngine.validFleet(ships)) {
+              throw const LocalFailure(
+                'Cần đủ 5 tàu: 2, 3, 3, 4, 5 ô, không chồng nhau.',
+              );
+            }
             final nextShips = Map<String, dynamic>.from(
               (current.payload['ships'] as Map?) ?? const {},
             );
@@ -166,7 +177,9 @@ class GamesController extends Notifier<AsyncValue<void>> {
               status: hostReady && guestReady
                   ? GameRoomStatus.playing
                   : GameRoomStatus.setup,
-              turnUserId: current.hostId,
+              turnUserId: hostReady && guestReady
+                  ? current.hostId
+                  : current.guestId,
               payload: {
                 ...current.payload,
                 'ships': nextShips,
@@ -195,7 +208,8 @@ class GamesController extends Notifier<AsyncValue<void>> {
           roomId: room.id,
           expectedRevision: room.revision,
           transform: (current) {
-            if (current.turnUserId != ctx.meId) {
+            if (current.status != GameRoomStatus.playing ||
+                current.turnUserId != ctx.meId) {
               throw const LocalFailure('Chưa đến lượt bắn của bạn.');
             }
             final res = BattleshipEngine.applyShot(

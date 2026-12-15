@@ -88,12 +88,47 @@ class CaroEngine {
 class BattleshipEngine {
   static const int gridSize = 8;
   static const int totalCells = gridSize * gridSize;
-  static const List<int> shipSizes = [4, 3, 3, 2];
+  static const List<int> shipSizes = [2, 3, 3, 4, 5];
+  static const int fleetCells = 17;
+
+  /// Ships are serialized in roster order, preserving their boundaries even
+  /// when two different vessels touch each other on the board.
+  static List<List<int>> splitFleet(List<int> cells) {
+    if (cells.length != fleetCells) return const [];
+    var offset = 0;
+    return [
+      for (final length in shipSizes) cells.sublist(offset, offset += length),
+    ];
+  }
+
+  static bool validFleet(List<int> cells) {
+    if (cells.length != fleetCells || cells.toSet().length != fleetCells) {
+      return false;
+    }
+    for (final ship in splitFleet(cells)) {
+      final horizontal = ship[1] == ship[0] + 1;
+      final expected = shipCells(
+        startIndex: ship.first,
+        length: ship.length,
+        horizontal: horizontal,
+      );
+      if (expected == null ||
+          !List.generate(
+            ship.length,
+            (i) => ship[i] == expected[i],
+          ).every((v) => v)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   static Map<String, dynamic> emptyPayload({
     required String hostId,
     required String guestId,
   }) => {
+    'fleetVersion': 2,
+    'roundId': DateTime.now().microsecondsSinceEpoch.toString(),
     'ships': <String, List<int>>{hostId: [], guestId: []},
     'ready': <String, bool>{hostId: false, guestId: false},
     'shots': <String, List<int>>{hostId: [], guestId: []},
@@ -146,6 +181,7 @@ class BattleshipEngine {
 
   static List<int> randomFleet(Random rng) {
     final occupied = <int>{};
+    final fleet = <int>[];
     for (final size in shipSizes) {
       var placed = false;
       for (var attempt = 0; attempt < 200; attempt++) {
@@ -157,9 +193,13 @@ class BattleshipEngine {
           length: size,
           horizontal: horizontal,
         )) {
-          occupied.addAll(
-            shipCells(startIndex: start, length: size, horizontal: horizontal)!,
-          );
+          final cells = shipCells(
+            startIndex: start,
+            length: size,
+            horizontal: horizontal,
+          )!;
+          occupied.addAll(cells);
+          fleet.addAll(cells);
           placed = true;
           break;
         }
@@ -168,7 +208,7 @@ class BattleshipEngine {
         return randomFleet(rng);
       }
     }
-    return occupied.toList()..sort();
+    return fleet;
   }
 
   static List<int> targetCellsForAmmo({
@@ -210,6 +250,11 @@ class BattleshipEngine {
     final shotsRaw = (payload['shots'] as Map?) ?? const {};
     final readyRaw = (payload['ready'] as Map?) ?? const {};
     final ammoRaw = (payload['ammo'] as Map?) ?? const {};
+    if (shooterId == targetId ||
+        readyRaw[shooterId] != true ||
+        readyRaw[targetId] != true) {
+      throw StateError('Cả hai người phải giấu xong tàu trước khi bắn.');
+    }
 
     final targetShips = ((shipsRaw[targetId] as List?) ?? const [])
         .cast<num>()
@@ -274,6 +319,7 @@ class BattleshipEngine {
 
     return (
       payload: {
+        ...payload,
         'ships': shipsRaw,
         'ready': readyRaw,
         'shots': nextShots,
