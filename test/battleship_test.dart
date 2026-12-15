@@ -2,7 +2,7 @@ import 'dart:math';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary, RenderBox;
 
 import 'package:couple_app/features/games/data/board_game_engines.dart';
 import 'package:couple_app/features/games/presentation/battleship_board.dart';
@@ -165,7 +165,7 @@ void main() {
   );
 
   testWidgets(
-    'Offline two-player handoff conceals fleets and alternates until all five sink',
+    'Offline hides fleets, changes turn on misses and keeps firing on hits',
     (tester) async {
       tester.view.physicalSize = const Size(500, 1500);
       tester.view.devicePixelRatio = 1;
@@ -182,7 +182,10 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: c,
-          child: const MaterialApp(home: BattleshipScreen()),
+          child: const RepaintBoundary(
+            key: ValueKey('capture-arena'),
+            child: MaterialApp(home: BattleshipScreen()),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -231,38 +234,61 @@ void main() {
         35,
         36,
       ];
-      Future<void> fire(int index) async {
-        final board = find.byType(BattleshipBoard).first;
-        await tester.ensureVisible(board);
-        final size = tester.getSize(board).width / 8;
+      Future<void> fire(int index, {int target = 1}) async {
+        final board = find.byKey(ValueKey('battle-player-$target'));
+        final render = tester.renderObject<RenderBox>(board);
+        final size = render.size.width / 8;
         await tester.tapAt(
-          tester.getTopLeft(board) +
-              Offset((index % 8 + .5) * size, (index ~/ 8 + .5) * size),
+          render.localToGlobal(
+            Offset((index % 8 + .5) * size, (index ~/ 8 + .5) * size),
+          ),
         );
         await tester.pumpAndSettle();
       }
 
+      await reveal();
+      if (const bool.fromEnvironment('CAPTURE_BATTLESHIP')) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('capture-arena')),
+        );
+        await tester.runAsync(() async {
+          final capture = await boundary.toImage(pixelRatio: 1);
+          final bytes = await capture.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          final output = File('build/screenshots/battleship-arena.png');
+          await output.parent.create(recursive: true);
+          await output.writeAsBytes(bytes!.buffer.asUint8List());
+          capture.dispose();
+        });
+      }
+      await fire(63);
+      expect(find.byType(BattleshipBoard), findsNothing);
+      expect(find.text('Chuyển máy cho Người 2'), findsOneWidget);
+      await reveal();
+      await fire(63, target: 0);
+      expect(find.text('Chuyển máy cho Người 1'), findsOneWidget);
+      await reveal();
       for (var i = 0; i < targets.length; i++) {
-        await reveal();
-        expect(find.text('Lượt bắn · Người 1'), findsOneWidget);
+        expect(find.textContaining('Lượt bắn · Người 1'), findsOneWidget);
         if (i == 1) {
           await fire(targets.first);
-          expect(find.text('Lượt bắn · Người 1'), findsOneWidget);
           expect(
             find.text('Ô này đã bắn rồi. Hãy chọn ô khác.'),
             findsOneWidget,
           );
         }
         await fire(targets[i]);
+        expect(find.byType(BattleshipBoard), findsNWidgets(2));
         if (i < targets.length - 1) {
-          expect(find.byType(BattleshipBoard), findsNothing);
-          expect(find.text('Chuyển máy cho Người 2'), findsOneWidget);
-          await reveal();
-          await fire(63 - i);
+          expect(
+            find.textContaining('Bắn trúng, được bắn tiếp!'),
+            findsOneWidget,
+          );
         }
       }
       expect(find.text('Người 1 đã thắng!'), findsOneWidget);
-      expect(find.textContaining('Đã trúng 17/17 ô'), findsOneWidget);
+      expect(find.text('17 : 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

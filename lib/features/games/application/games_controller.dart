@@ -224,7 +224,9 @@ class GamesController extends Notifier<AsyncValue<void>> {
                   ? GameRoomStatus.finished
                   : GameRoomStatus.playing,
               winnerId: res.won ? ctx.meId : null,
-              turnUserId: res.won ? ctx.meId : ctx.partnerId,
+              turnUserId: res.won || res.hitCount > 0
+                  ? ctx.meId
+                  : ctx.partnerId,
               payload: res.payload,
             );
           },

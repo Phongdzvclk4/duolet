@@ -231,7 +231,7 @@ class _PhotoBoothResultScreenState
                   icon: Icon(
                     _published ? Icons.check_circle_outline : Icons.send,
                   ),
-                  label: Text(_published ? 'Đã đăng lên annrh' : 'Đăng annrh'),
+                  label: Text(_published ? 'Đã đăng lên annrh' : 'Đăng ảnh'),
                 ),
                 if (_published) ...[
                   const SizedBox(height: 8),

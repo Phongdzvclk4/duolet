@@ -8,7 +8,7 @@ flutter run --dart-define-from-file=config/supabase.local.json
 
 Xem [SUPABASE.md](docs/SUPABASE.md) để đăng ký, triển khai và bàn giao. Đăng ký gồm ngày sinh và giới tính, vào app ngay không cần xác nhận email. Local demo và Firebase Emulator bên dưới vẫn giữ riêng. Push nền chưa hoàn tất.
 
-Phiên bản 0.3.0: giao diện theo ảnh tham khảo của người dùng, ba trang vuốt ngang **Camera / Trang chủ / Hồ sơ**. Trang chủ giữ Đăng annrh, PhotoBooth, Không gian ảnh và Kỷ niệm. Bỏ mini-game, quảng cáo/điểm thưởng và các mục cũ khỏi điều hướng.
+Phiên bản 0.3.0: giao diện theo ảnh tham khảo của người dùng, ba trang vuốt ngang **Camera / Trang chủ / Hồ sơ**. Trang chủ giữ Đăng ảnh, PhotoBooth, Không gian ảnh và Kỷ niệm. Bỏ mini-game, quảng cáo/điểm thưởng và các mục cũ khỏi điều hướng.
 
 ## Chạy local ngay
 
@@ -23,8 +23,11 @@ Mở thư mục này trong Android Studio, chọn Local demo và Run. **Bắt bu
 
 ## Đã có
 
+- Poster trang chủ vuốt ngang từng ảnh, có số thứ tự; nhãn đăng ảnh thống nhất.
+- Phá tàu offline 2 người trên một máy: giao diện xanh/cam, 5 tàu 2/3/3/4/5 ô, giữ kéo/chạm xoay/đặt ngẫu nhiên; bắn trúng giữ lượt, trượt đổi lượt.
+
 - Đăng nhập/đăng ký, sửa tên/ngày sinh và đăng xuất; chế độ local lưu derivation PBKDF2 có salt cho tài khoản tự tạo, không lưu mật khẩu rõ.
-- Camera thật dạng nền đen/khung bo tròn, flash, đổi camera, preview, chụp lại, Đăng annrh.
+- Camera thật dạng nền đen/khung bo tròn, flash, đổi camera, preview, chụp lại, Đăng ảnh.
 - PhotoBooth chụp 4 khung, đếm ngược 3 giây mỗi khung và ghép thành một JPEG dải ảnh.
 - Đăng ảnh độc thân được; ảnh chỉ chia sẻ với cặp tại thời điểm đăng, không chia sẻ ngược ảnh riêng trước đó.
 - Album, lịch theo tháng/ngày, không gian cây ảnh có pan/zoom; mỗi ngày lấy ảnh cuối làm một lá, các ảnh còn lại vẫn xem trong lịch/album.

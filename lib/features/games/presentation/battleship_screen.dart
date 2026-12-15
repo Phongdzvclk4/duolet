@@ -10,6 +10,8 @@ import '../application/games_controller.dart';
 import '../data/board_game_engines.dart';
 import '../models/game_models.dart';
 import 'battleship_board.dart';
+import 'battleship_art.dart';
+import 'battleship_arena.dart';
 
 enum _Mode { offline, online, bot }
 
@@ -78,16 +80,29 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
         _winner = shooter;
         return;
       }
+      final hit = _fleets[target].contains(index);
+      if (hit) {
+        _lastShot += ' Bắn trúng, được bắn tiếp!';
+        return;
+      }
       if (_mode == _Mode.bot) {
-        final remaining = List.generate(
-          64,
-          (i) => i,
-        ).where((i) => !_shots[1].contains(i)).toList();
-        final shot = remaining[Random().nextInt(remaining.length)];
-        _shots[1].add(shot);
-        _lastShot +=
-            '\nBot bắn ${String.fromCharCode(65 + shot ~/ 8)}${shot % 8 + 1}: ${_fleets[0].contains(shot) ? 'trúng tàu!' : 'trượt.'}';
-        if (_fleets[0].every(_shots[1].contains)) _winner = 1;
+        while (true) {
+          final remaining = List.generate(
+            64,
+            (i) => i,
+          ).where((i) => !_shots[1].contains(i)).toList();
+          if (remaining.isEmpty) break;
+          final shot = remaining[Random().nextInt(remaining.length)];
+          _shots[1].add(shot);
+          final botHit = _fleets[0].contains(shot);
+          _lastShot =
+              'Bot bắn ${String.fromCharCode(65 + shot ~/ 8)}${shot % 8 + 1}: ${botHit ? 'trúng tàu, bắn tiếp!' : 'trượt. Đến lượt bạn.'}';
+          if (_fleets[0].every(_shots[1].contains)) {
+            _winner = 1;
+            break;
+          }
+          if (!botHit) break;
+        }
       } else {
         _turn = target;
         _covered = true;
@@ -99,7 +114,7 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
     key: const ValueKey('fleet-handoff'),
     padding: const EdgeInsets.all(26),
     decoration: BoxDecoration(
-      color: const Color(0xFF173D59),
+      color: battleSlate,
       borderRadius: BorderRadius.circular(24),
     ),
     child: Column(
@@ -117,9 +132,7 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          placing
-              ? 'Người còn lại quay đi để giữ bí mật vị trí tàu.'
-              : 'Bàn đã được che. Mỗi lượt chỉ bắn một ô, trúng cũng đổi lượt.',
+          placing ? 'Người còn lại quay đi để giữ bí mật vị trí tàu.' : 'Bàn đã được che. Bắn trúng được bắn tiếp; chỉ bắn trượt mới đổi lượt.',
           textAlign: TextAlign.center,
           style: const TextStyle(color: Color(0xFFC1D8E8)),
         ),
@@ -156,70 +169,20 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
         title: _mode == _Mode.bot
             ? 'Giấu hạm đội của bạn'
             : 'Người ${_setupPlayer + 1} · Giấu hạm đội',
+        coral: _setupPlayer == 0,
         onReady: _ready,
       );
     }
-    final finished = _winner != null;
-    final viewer = finished ? _winner! : _turn;
-    final enemy = 1 - viewer;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _headline(
-          finished
-              ? (_mode == _Mode.bot
-                    ? (_winner == 0 ? 'Bạn đã thắng!' : 'Bot đã thắng!')
-                    : 'Người ${_winner! + 1} đã thắng!')
-              : _mode == _Mode.bot
-              ? 'Lượt bắn của bạn'
-              : 'Lượt bắn · Người ${_turn + 1}',
-        ),
-        if (finished)
-          const Text(
-            'Toàn bộ 5 tàu đối phương đã bị đánh chìm. Hai hạm đội được mở để xem lại.',
-          ),
-        if (_lastShot.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(_lastShot),
-          ),
-        _sea(
-          'Biển đối phương · Đã trúng ${_shots[viewer].where(_fleets[enemy].contains).length}/17 ô',
-          ships: _fleets[enemy],
-          shots: _shots[viewer],
-          reveal: finished,
-          onTap: finished ? null : _fire,
-        ),
-        const SizedBox(height: 18),
-        _sea(
-          finished
-              ? 'Hạm đội Người ${viewer + 1}'
-              : 'Hạm đội của bạn · ${_remaining(_fleets[viewer], _shots[enemy])}/5 tàu còn lại',
-          ships: _fleets[viewer],
-          shots: _shots[enemy],
-          reveal: true,
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _confirmReset,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Chơi lại'),
-        ),
-      ],
-    );
+    return const SizedBox.shrink();
   }
 
   Future<void> _confirmReset() async {
-    if (_winner != null) {
-      _reset();
-      return;
-    }
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Bắt đầu ván mới?'),
+        title: const Text('Thoát ván đấu?'),
         content: const Text(
-          'Vị trí tàu và các lượt bắn trong ván này sẽ được đặt lại.',
+          'Ván đang chơi trên máy này sẽ kết thúc nếu bạn thoát.',
         ),
         actions: [
           TextButton(
@@ -228,60 +191,19 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Ván mới'),
+            child: const Text('Thoát'),
           ),
         ],
       ),
     );
-    if (yes == true && mounted) _reset();
+    if (yes == true && mounted) {
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        _reset();
+      }
+    }
   }
-
-  int _remaining(List<int> ships, Set<int> shots) =>
-      BattleshipEngine.splitFleet(ships)
-          .where((s) => !s.every(shots.contains))
-          .length;
-  Widget _headline(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF214E6B),
-      ),
-    ),
-  );
-  Widget _sea(
-    String title, {
-    required List<int> ships,
-    required Set<int> shots,
-    required bool reveal,
-    ValueChanged<int>? onTap,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
-      BattleshipBoard(
-        ships: BattleshipEngine.splitFleet(ships),
-        shots: shots,
-        reveal: reveal,
-        onTap: onTap == null
-            ? null
-            : (index) {
-                if (shots.contains(index)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ô này đã bắn rồi. Hãy chọn ô khác.'),
-                    ),
-                  );
-                } else {
-                  onTap(index);
-                }
-              },
-      ),
-    ],
-  );
 
   Widget _online() {
     final session = ref.watch(localSessionProvider).asData?.value;
@@ -319,6 +241,7 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
             children: [
               const Text(
                 'Mỗi người có 5 tàu (2, 3, 3, 4, 5 ô). Người tạo phòng giấu trước, người thứ hai giấu sau.',
+                style: TextStyle(color: Colors.white),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -344,11 +267,13 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
                 const SizedBox(height: 14),
                 Text(
                   'Đang chờ ${session.nameOf(ctx.partnerId)} giấu tàu. Vị trí của đối phương được che.',
+                  style: const TextStyle(color: Colors.white),
                 ),
               ],
             );
           }
           return FleetEditor(
+            coral: ctx.meId == r.hostId,
             key: ValueKey('online-${r.payload['roundId']}-${ctx.meId}'),
             busy: busy,
             title: 'Lượt giấu tàu của bạn',
@@ -361,48 +286,35 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
         final myTurn = r.turnUserId == ctx.meId && !finished;
         final myShots = cells('shots', ctx.meId).toSet(),
             enemyShots = cells('shots', ctx.partnerId).toSet();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _headline(
-              finished
-                  ? (r.winnerId == ctx.meId
-                        ? 'Bạn đã thắng!'
-                        : '${session.nameOf(ctx.partnerId)} đã thắng!')
-                  : myTurn
-                  ? 'Lượt bắn của bạn'
-                  : 'Đang chờ đối phương bắn',
-            ),
-            const Text('Bắn từng ô. Sau mỗi phát bắn sẽ đổi lượt.'),
-            const SizedBox(height: 12),
-            _sea(
-              'Biển đối phương · Đã trúng ${myShots.where(theirs.contains).length}/17 ô',
-              ships: theirs,
-              shots: myShots,
-              reveal: finished,
-              onTap: myTurn && !busy
-                  ? (i) => ref
-                        .read(gamesControllerProvider.notifier)
-                        .fireBattleshipShot(
-                          room: r,
-                          index: i,
-                          ammo: BattleshipAmmo.normal,
-                        )
-                  : null,
-            ),
-            const SizedBox(height: 18),
-            _sea(
-              'Hạm đội của bạn',
-              ships: mine,
-              shots: enemyShots,
-              reveal: true,
-            ),
-            if (finished)
-              FilledButton(
-                onPressed: busy ? null : start,
-                child: const Text('Ván mới'),
-              ),
-          ],
+        final meHost = ctx.meId == r.hostId;
+        final hostFleet = meHost ? mine : theirs,
+            guestFleet = meHost ? theirs : mine;
+        return SizedBox(
+          height: MediaQuery.sizeOf(context).height * .85,
+          child: BattleshipArena(
+            fleets: [hostFleet, guestFleet],
+            shots: meHost ? [myShots, enemyShots] : [enemyShots, myShots],
+            turn: r.turnUserId == r.hostId ? 0 : 1,
+            winner: finished ? (r.winnerId == r.hostId ? 0 : 1) : null,
+            canFire: myTurn && !busy,
+            names: meHost
+                ? ['Bạn', session.nameOf(ctx.partnerId)]
+                : [session.nameOf(ctx.partnerId), 'Bạn'],
+            message: busy
+                ? 'Đang gửi phát bắn…'
+                : myTurn
+                ? 'Chọn một ô trên biển đối phương.'
+                : 'Đang chờ đối phương bắn.',
+            onFire: (i) => ref
+                .read(gamesControllerProvider.notifier)
+                .fireBattleshipShot(
+                  room: r,
+                  index: i,
+                  ammo: BattleshipAmmo.normal,
+                ),
+            onExit: () => Navigator.of(context).maybePop(),
+            onRestart: start,
+          ),
         );
       },
     );
@@ -416,12 +328,57 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
             .showSnackBar(SnackBar(content: Text(backendError(next.error!))));
       }
     });
+    if (_mode != _Mode.online && _playing && !_covered) {
+      return Scaffold(
+        backgroundColor: battleSlate,
+        body: SafeArea(
+          child: BattleshipArena(
+            fleets: _fleets,
+            shots: _shots,
+            turn: _turn,
+            winner: _winner,
+            message: _lastShot,
+            bot: _mode == _Mode.bot,
+            onFire: (index) {
+              if (_shots[_turn].contains(index)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Ô này đã bắn rồi. Hãy chọn ô khác.'),
+                  ),
+                );
+              } else {
+                _fire(index);
+              }
+            },
+            onExit: _confirmReset,
+            onRestart: _reset,
+          ),
+        ),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Phá tàu')),
+      backgroundColor: battleSlate,
+      appBar: AppBar(
+        title: const Text('Phá tàu'),
+        backgroundColor: battleSlate,
+        foregroundColor: Colors.white,
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           SegmentedButton<_Mode>(
+            style: ButtonStyle(
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? battleSlate
+                    : Colors.white,
+              ),
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? const Color(0xFFDAEAF4)
+                    : Colors.transparent,
+              ),
+            ),
             segments: const [
               ButtonSegment(
                 value: _Mode.offline,
@@ -453,7 +410,7 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
                 ? 'Luyện tập với Bot'
                 : '2 người đã ghép đôi · Chơi trên hai máy',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF638397)),
+            style: const TextStyle(color: Color(0xFFBFC8DB)),
           ),
           const SizedBox(height: 20),
           _mode == _Mode.online ? _online() : _local(),

@@ -1,18 +1,11 @@
 import 'dart:math' as math;
 
+import 'battleship_art.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/board_game_engines.dart';
 
-const navyShipColors = [
-  Color(0xFF2F8D91),
-  Color(0xFF4878B9),
-  Color(0xFF7767B2),
-  Color(0xFFB27C35),
-  Color(0xFF456272),
-];
-
-/// A top-down vessel, drawn as a complete hull across its occupied cells.
 class NavyShip extends StatelessWidget {
   const NavyShip({
     super.key,
@@ -20,97 +13,19 @@ class NavyShip extends StatelessWidget {
     required this.index,
     this.horizontal = true,
     this.selected = false,
+    this.coral = true,
   });
   final int length, index;
-  final bool horizontal, selected;
+  final bool horizontal, selected, coral;
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _ShipPainter(
-      navyShipColors[index % 5],
+    painter: ShipIllustration(
+      coral ? shipRed : shipBlue,
       horizontal,
       selected,
-      length,
+      index,
     ),
   );
-}
-
-class _ShipPainter extends CustomPainter {
-  _ShipPainter(this.color, this.horizontal, this.selected, this.length);
-  final Color color;
-  final bool horizontal, selected;
-  final int length;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    if (!horizontal) {
-      canvas.translate(0, size.height);
-      canvas.rotate(-math.pi / 2);
-    }
-    final w = horizontal ? size.width : size.height;
-    final h = horizontal ? size.height : size.width;
-    canvas.translate(2, h * .12);
-    final width = w - 4, height = h * .76;
-    final hull = Path()
-      ..moveTo(width * .07, 0)
-      ..lineTo(width * .76, 0)
-      ..quadraticBezierTo(width * .94, height * .08, width, height * .5)
-      ..quadraticBezierTo(width * .94, height * .92, width * .76, height)
-      ..lineTo(width * .07, height)
-      ..quadraticBezierTo(0, height * .95, 0, height * .8)
-      ..lineTo(0, height * .2)
-      ..quadraticBezierTo(0, 0, width * .07, 0)
-      ..close();
-    canvas.drawShadow(hull, Colors.black, 3, false);
-    canvas.drawPath(hull, Paint()..color = color);
-    canvas.drawPath(
-      hull,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = selected ? 2.5 : 1.2
-        ..color = selected ? const Color(0xFFFFD36A) : const Color(0xFFD0E9EC),
-    );
-    final deck = RRect.fromRectAndRadius(
-      Rect.fromLTWH(width * .24, height * .18, width * .35, height * .64),
-      const Radius.circular(3),
-    );
-    canvas.drawRRect(
-      deck,
-      Paint()..color = color.withValues(red: .65, green: .76, blue: .79),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(width * .39, height * .25, width * .12, height * .5),
-      Paint()..color = const Color(0xFF243D50),
-    );
-    for (final x in [width * .15, width * .7]) {
-      canvas.drawCircle(
-        Offset(x, height / 2),
-        height * .18,
-        Paint()..color = const Color(0xFFB7D2D6),
-      );
-      canvas.drawLine(
-        Offset(x, height / 2),
-        Offset(x + height * .33, height / 2),
-        Paint()
-          ..color = const Color(0xFF203A4D)
-          ..strokeWidth = 2.5,
-      );
-    }
-    for (var i = 0; i < length; i++) {
-      canvas.drawCircle(
-        Offset(width * (.1 + i * .65 / length), height * .1),
-        1,
-        Paint()..color = Colors.white70,
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ShipPainter old) =>
-      old.color != color ||
-      old.horizontal != horizontal ||
-      old.selected != selected ||
-      old.length != length;
 }
 
 class BattleshipBoard extends StatefulWidget {
@@ -123,16 +38,18 @@ class BattleshipBoard extends StatefulWidget {
     this.onPlace,
     this.canPlace,
     this.onSelect,
+    this.onGrab,
     this.horizontal = true,
     this.selected = 0,
+    this.coral = true,
   });
 
   /// Exactly five entries in roster order. An empty entry means not placed.
   final List<List<int>> ships;
   final Set<int> shots;
-  final bool reveal, horizontal;
+  final bool reveal, horizontal, coral;
   final int selected;
-  final ValueChanged<int>? onTap, onSelect;
+  final ValueChanged<int>? onTap, onSelect, onGrab;
   final void Function(int ship, int start)? onPlace;
   final bool Function(int ship, int start)? canPlace;
   @override
@@ -194,23 +111,25 @@ class _BattleshipBoardState extends State<BattleshipBoard> {
                           margin: const EdgeInsets.all(1),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(3),
-                            border: Border.all(color: const Color(0xFFB9D9EA)),
+                            border: Border.all(color: Colors.transparent),
                             color: _preview.contains(i)
                                 ? (_validPreview
                                       ? const Color(0xFFBCE3C1)
                                       : const Color(0xFFF3BABA))
-                                : const Color(0xFFE1F0F8),
+                                : hit
+                                ? battleInk
+                                : (widget.coral
+                                      ? const Color(0xFF9D624F)
+                                      : const Color(0xFF356477)),
                           ),
-                          child: fired
-                              ? Center(
-                                  child: Icon(
-                                    hit
-                                        ? Icons.local_fire_department
-                                        : Icons.water_drop_outlined,
-                                    size: cell * .52,
-                                    color: hit
-                                        ? const Color(0xFFD94B38)
-                                        : const Color(0xFF7396B3),
+                          child: fired && !hit
+                              ? Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: ShotMark(
+                                    hit: hit,
+                                    color: widget.coral
+                                        ? battleCoral
+                                        : battleBlue,
                                   ),
                                 )
                               : null,
@@ -232,12 +151,12 @@ class _BattleshipBoardState extends State<BattleshipBoard> {
                 top: i ~/ 8 * cell,
                 width: cell,
                 height: cell,
-                child: const IgnorePointer(
-                  child: Center(
-                    child: Icon(
-                      Icons.local_fire_department,
-                      color: Color(0xFFFF552F),
-                      size: 22,
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ShotMark(
+                      hit: true,
+                      color: widget.coral ? battleCoral : battleBlue,
                     ),
                   ),
                 ),
@@ -261,6 +180,7 @@ class _BattleshipBoardState extends State<BattleshipBoard> {
         index: ship,
         horizontal: horizontal,
         selected: widget.onPlace != null && ship == widget.selected,
+        coral: widget.coral,
       ),
     );
     return Positioned(
@@ -272,7 +192,7 @@ class _BattleshipBoardState extends State<BattleshipBoard> {
           ? IgnorePointer(child: art)
           : LongPressDraggable<int>(
               data: ship,
-              onDragStarted: () => widget.onSelect?.call(ship),
+              onDragStarted: () => widget.onGrab?.call(ship),
               dragAnchorStrategy: pointerDragAnchorStrategy,
               feedback: Material(
                 color: Colors.transparent,
@@ -284,6 +204,7 @@ class _BattleshipBoardState extends State<BattleshipBoard> {
                     child: NavyShip(
                       length: cells.length,
                       index: ship,
+                      coral: widget.coral,
                       horizontal: widget.horizontal,
                     ),
                   ),
@@ -305,10 +226,12 @@ class FleetEditor extends StatefulWidget {
     required this.onReady,
     required this.title,
     this.busy = false,
+    this.coral = true,
   });
   final ValueChanged<List<int>> onReady;
   final String title;
   final bool busy;
+  final bool coral;
   @override
   State<FleetEditor> createState() => _FleetEditorState();
 }
@@ -374,138 +297,238 @@ class _FleetEditorState extends State<FleetEditor> {
     });
   }
 
+  void _randomize() => setState(() {
+    _ships = BattleshipEngine.splitFleet(
+      BattleshipEngine.randomFleet(math.Random()),
+    );
+    _selected = 0;
+    _horizontal = _ships[0][1] == _ships[0][0] + 1;
+  });
+
   @override
   Widget build(BuildContext context) {
     final placed = _ships.where((s) => s.isNotEmpty).length;
+    final sea = widget.coral ? battleCoral : battleBlue;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          widget.title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Hạm đội: 5 tàu · 17 ô\n1 tàu 2 ô · 2 tàu 3 ô · 1 tàu 4 ô · 1 tàu 5 ô',
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Giữ tàu để nhấc, kéo tới ô bắt đầu rồi thả. Có thể chọn tàu rồi chạm ô để đặt. Kéo lại tàu trên biển để đổi vị trí.',
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < 5; i++)
-              LongPressDraggable<int>(
-                data: i,
-                onDragStarted: () => setState(() => _selected = i),
-                maxSimultaneousDrags: widget.busy ? 0 : 1,
-                dragAnchorStrategy: pointerDragAnchorStrategy,
-                feedback: Material(
-                  color: Colors.transparent,
-                  child: SizedBox(
-                    width: _horizontal
-                        ? BattleshipEngine.shipSizes[i] * 30
-                        : 30,
-                    height: _horizontal
-                        ? 30
-                        : BattleshipEngine.shipSizes[i] * 30,
-                    child: NavyShip(
-                      length: BattleshipEngine.shipSizes[i],
-                      index: i,
-                      horizontal: _horizontal,
-                    ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          child: Column(
+            children: [
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Giữ để kéo tàu • Chạm tàu đã đặt để xoay',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFFBDC4D2),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const ValueKey('random-fleet'),
+                onPressed: widget.busy ? null : _randomize,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2589CA),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: InkWell(
-                  key: ValueKey('ship-roster-$i'),
-                  onTap: widget.busy
-                      ? null
-                      : () => setState(() {
-                          _selected = i;
-                          if (_ships[i].isNotEmpty) {
-                            _horizontal = _ships[i][1] == _ships[i][0] + 1;
-                          }
-                        }),
-                  child: Container(
-                    width: 96,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: _selected == i
-                          ? const Color(0xFFFFF1CE)
-                          : Colors.white,
-                      border: Border.all(
-                        color: _selected == i
-                            ? const Color(0xFFD9A134)
-                            : const Color(0xFFC8DFEA),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 26,
-                          width: 76,
+                child: const Text(
+                  'NGẪU NHIÊN',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: sea,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              const Text(
+                '5 TÀU • 17 Ô',
+                style: TextStyle(color: battleInk, fontWeight: FontWeight.w900),
+              ),
+              const Text(
+                '1 tàu 2 ô · 2 tàu 3 ô · 1 tàu 4 ô · 1 tàu 5 ô',
+                style: TextStyle(color: battleInk, fontSize: 11),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (var i = 0; i < 5; i++)
+                    LongPressDraggable<int>(
+                      data: i,
+                      maxSimultaneousDrags: widget.busy ? 0 : 1,
+                      dragAnchorStrategy: pointerDragAnchorStrategy,
+                      onDragStarted: () => setState(() => _selected = i),
+                      feedback: Material(
+                        color: Colors.transparent,
+                        child: SizedBox(
+                          width: _horizontal
+                              ? BattleshipEngine.shipSizes[i] * 34
+                              : 34,
+                          height: _horizontal
+                              ? 34
+                              : BattleshipEngine.shipSizes[i] * 34,
                           child: NavyShip(
                             length: BattleshipEngine.shipSizes[i],
                             index: i,
+                            coral: widget.coral,
+                            horizontal: _horizontal,
                           ),
                         ),
-                        Text(
-                          'Tàu ${i + 1} · ${BattleshipEngine.shipSizes[i]} ô',
-                          style: const TextStyle(fontSize: 11),
+                      ),
+                      child: InkWell(
+                        key: ValueKey('ship-roster-$i'),
+                        onTap: widget.busy
+                            ? null
+                            : () => setState(() {
+                                _selected = i;
+                                if (_ships[i].isNotEmpty) {
+                                  _horizontal =
+                                      _ships[i][1] == _ships[i][0] + 1;
+                                }
+                              }),
+                        child: Container(
+                          width: BattleshipEngine.shipSizes[i] * 27 + 22,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _selected == i
+                                  ? const Color(0xFFFFE587)
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                height: 28,
+                                width: double.infinity,
+                                child: NavyShip(
+                                  length: BattleshipEngine.shipSizes[i],
+                                  index: i,
+                                  coral: widget.coral,
+                                ),
+                              ),
+                              Text(
+                                'Tàu ${i + 1} · ${BattleshipEngine.shipSizes[i]} ô',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: battleInk,
+                                ),
+                              ),
+                              Text(
+                                _ships[i].isEmpty ? 'Chưa đặt' : 'Đã đặt ✓',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: battleInk,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          _ships[i].isEmpty ? 'Chưa đặt' : 'Đã đặt ✓',
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: widget.busy ? null : _rotate,
+                    icon: const Icon(Icons.rotate_90_degrees_ccw),
+                    label: Text('Xoay · ${_horizontal ? 'ngang' : 'dọc'}'),
+                    style: TextButton.styleFrom(foregroundColor: battleInk),
+                  ),
+                  TextButton(
+                    onPressed: widget.busy
+                        ? null
+                        : () => setState(
+                            () => _ships = List.generate(5, (_) => []),
+                          ),
+                    style: TextButton.styleFrom(foregroundColor: battleInk),
+                    child: const Text('Đặt lại'),
+                  ),
+                ],
+              ),
+              BattleshipBoard(
+                ships: _ships,
+                coral: widget.coral,
+                selected: _selected,
+                horizontal: _horizontal,
+                canPlace: _canPlace,
+                onPlace: widget.busy ? null : _place,
+                onSelect: (ship) {
+                  setState(() {
+                    _selected = ship;
+                    _horizontal = _ships[ship][1] == _ships[ship][0] + 1;
+                  });
+                  _rotate();
+                },
+                onGrab: (ship) => setState(() {
+                  _selected = ship;
+                  _horizontal = _ships[ship][1] == _ships[ship][0] + 1;
+                }),
+                onTap: widget.busy ? null : (i) => _place(_selected, i),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const ValueKey('fleet-ready'),
+                  onPressed: placed == 5 && !widget.busy
+                      ? () => widget.onReady(_ships.expand((s) => s).toList())
+                      : null,
+                  icon: const Icon(Icons.bolt),
+                  label: Text(
+                    widget.busy ? 'Đang lưu…' : 'SẴN SÀNG · $placed/5 tàu',
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF3CAE55),
+                    disabledBackgroundColor: battleSlate.withValues(alpha: .3),
+                    padding: const EdgeInsets.all(16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: widget.busy ? null : _rotate,
-              icon: const Icon(Icons.rotate_90_degrees_ccw),
-              label: Text('Xoay · ${_horizontal ? 'ngang' : 'dọc'}'),
-            ),
-            TextButton(
-              onPressed: widget.busy
-                  ? null
-                  : () => setState(() => _ships = List.generate(5, (_) => [])),
-              child: const Text('Đặt lại'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        BattleshipBoard(
-          ships: _ships,
-          selected: _selected,
-          horizontal: _horizontal,
-          canPlace: _canPlace,
-          onPlace: widget.busy ? null : _place,
-          onSelect: (ship) => setState(() {
-            _selected = ship;
-            _horizontal = _ships[ship][1] == _ships[ship][0] + 1;
-          }),
-          onTap: widget.busy ? null : (i) => _place(_selected, i),
-        ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          key: const ValueKey('fleet-ready'),
-          onPressed: placed == 5 && !widget.busy
-              ? () => widget.onReady(_ships.expand((s) => s).toList())
-              : null,
-          icon: const Icon(Icons.lock_outline),
-          label: Text(widget.busy ? 'Đang lưu…' : 'Giấu xong · $placed/5 tàu'),
+            ],
+          ),
         ),
       ],
     );

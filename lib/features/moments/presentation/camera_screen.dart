@@ -500,7 +500,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                               backgroundColor: const Color(0xFFF7D594),
                               foregroundColor: Colors.black,
                             ),
-                            child: Text(_busy ? 'Đang đăng…' : 'Đăng annrh'),
+                            child: Text(_busy ? 'Đang đăng…' : 'Đăng ảnh'),
                           ),
                         ],
                       ),

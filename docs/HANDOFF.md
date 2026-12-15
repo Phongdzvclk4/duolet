@@ -1,5 +1,19 @@
 # Bàn giao annrh 0.3.0 — 14/12/2026
 
+## Phá tàu theo ảnh và trúng được bắn tiếp — 15/12/2026
+
+Yêu cầu mới thay luật cũ: trúng tàu giữ lượt, trượt mới đổi lượt ở Offline, Bot và controller Online. Offline chỉ hiện màn che khi giấu tàu/chuyển người sau phát trượt; không che giữa các phát trúng. Bot cũng bắn tiếp khi trúng, dừng khi trượt hoặc thắng. Bắn lại ô đã bắn bị chặn và không đổi lượt. Điều kiện thắng giữ nguyên 17/17 ô của 5 tàu.
+
+Giao diện dùng slate/xanh/cam theo ảnh: 5 hình tàu vector khác nhau (tàu tuần tra, tàu ngầm, tàu nhỏ, khu trục, tàu sân bay) với viền đậm; mỗi bên một màu cyan/đỏ. Editor có Ngẫu nhiên, chọn/giữ kéo/nhấc lại tàu, chạm tàu đã đặt để xoay, nút xoay riêng và Sẵn sàng. Combat fit hai bàn trên một màn hình, bên xanh quay 180 độ cho người ngồi đối diện; thanh số tàu còn sống và score, pháo đánh dấu bên đang bắn, dấu X khi trượt và hiệu ứng vàng khi trúng. Giữ bản đồ 8×8 và hạm đội 2/3/3/4/5 ô đã thống nhất. Chưa thêm lưu ván offline dở hoặc chống gian lận Online phía server.
+
+Kiểm chứng: 29 unit/widget tests đạt (live cloud test skip mặc định), analyze không lỗi. Test ván trọn xác nhận phát trượt chuyển máy, chuỗi 17 phát trúng liên tiếp giữ lượt, bắn lặp bị từ chối, thắng đúng; thao tác kéo/xoay/chồng ô vẫn đạt.
+
+Integration test `integration_test/battleship_offline_test.dart` đã đạt trên Android emulator-5554: hai người xếp ngẫu nhiên đủ 5 tàu, màn che giữa bước giấu, hai bàn đối diện, trúng giữ lượt và trượt chuyển máy. Test chạy độc lập, không gọi Auth hoặc backend, không thay đổi dữ liệu tài khoản. Chế độ Online mới kiểm tra controller/analyze, chưa thử hai thiết bị thật trong lần cập nhật này.
+
+## Nhãn Đăng ảnh và poster vuốt ngang — 15/12/2026
+
+Đổi nhãn “Đăng annrh” thành “Đăng ảnh” tại dashboard, camera, album và kết quả PhotoBooth. Poster đầu trang đổi từ Row ghép/xiên 3 ảnh sang PageView vuốt từng ảnh ngang, có số thứ tự và lớp gradient để chữ đọc rõ; lấy tối đa 20 ảnh gần nhất được phép xem, bỏ video khỏi poster. Ảnh rỗng/loading/error vẫn có UI riêng. Test mới xác nhận vuốt qua lại poster không kéo theo PageView Camera/Trang chủ/Chat.
+
 ## Phá tàu 5 chiếc và offline hai người — 15/12/2026
 
 Phá tàu mặc định chế độ Offline 2 người/1 máy, không cần ghép đôi và không gọi repository game trong ván offline. Người 1 giấu trước rồi chuyển máy có màn che, người 2 giấu sau; khi cả hai xong mới bắt đầu bắn. Mỗi phát bắn đổi lượt, kể cả trúng, với màn che và xác nhận người nhận máy. Không cho bắn lại ô đã bắn. Trúng đủ 17 ô của 5 tàu đối thủ là thắng, sau đó mở cả hai bản đồ. Game offline giữ trong state màn hình; thoát game hoặc đổi chế độ sẽ bắt đầu lại, chưa có lưu ván dở. App vẫn dùng luồng đăng nhập chung khi vào ứng dụng.

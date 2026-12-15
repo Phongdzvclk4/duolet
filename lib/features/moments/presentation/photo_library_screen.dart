@@ -58,7 +58,7 @@ class PhotoLibraryScreen extends ConsumerWidget {
                   child: FilledButton.icon(
                     onPressed: () => context.push('/camera'),
                     icon: const Icon(Icons.camera_alt),
-                    label: const Text('Đăng annrh'),
+                    label: const Text('Đăng ảnh'),
                   ),
                 ),
                 const SizedBox(width: 8),

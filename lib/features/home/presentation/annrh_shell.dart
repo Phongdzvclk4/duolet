@@ -7,7 +7,7 @@ import '../../local/application/local_session_controller.dart';
 import '../../local/models/local_session.dart';
 import '../../local/presentation/local_scaffold.dart';
 import '../../moments/presentation/camera_screen.dart';
-import '../../moments/presentation/local_photo.dart';
+import 'moment_poster.dart';
 import '../../../core/providers/firebase_providers.dart';
 import '../../../core/services/notification_service.dart';
 
@@ -147,68 +147,16 @@ class _Dashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = demoTime(ref.watch(localNowProvider), session.offsetDays);
-    final photos = session.visiblePosts.reversed.take(3).toList();
+    final photos = session.visiblePosts.reversed
+        .where((p) => p.mediaType == 'image')
+        .take(20)
+        .toList();
     return SafeArea(
       top: false,
       child: ListView(
         padding: const EdgeInsets.only(bottom: 132),
         children: [
-          SizedBox(
-            height: 220,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Container(color: const Color(0xFFEBDFD4)),
-                if (photos.isNotEmpty)
-                  Row(
-                    children: [
-                      for (final p in photos)
-                        Expanded(
-                          child: Transform.rotate(
-                            angle: photos.indexOf(p).isEven ? -.06 : .06,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: LocalPhoto(filename: p.filename),
-                            ),
-                          ),
-                        ),
-                    ],
-                  )
-                else
-                  const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.photo_camera_back_outlined,
-                          size: 64,
-                          color: Color(0xFFB78963),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'những ngày nhỏ xíu, thương thật nhiều',
-                          style: TextStyle(color: Color(0xFF92715F)),
-                        ),
-                      ],
-                    ),
-                  ),
-                const Positioned(
-                  bottom: 14,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Text(
-                      'annrh  •  made for two',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          MomentPoster(photos: photos),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
             child: Row(
@@ -261,7 +209,7 @@ class _Dashboard extends ConsumerWidget {
               physics: const NeverScrollableScrollPhysics(),
               children: [
                 _FeatureCard(
-                  'Đăng annrh',
+                  'Đăng ảnh',
                   'Gửi một khoảnh khắc hôm nay.',
                   Icons.send_outlined,
                   camera,
