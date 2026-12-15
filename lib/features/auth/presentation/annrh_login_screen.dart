@@ -131,7 +131,7 @@ class _AnnrhLoginScreenState extends ConsumerState<AnnrhLoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'annrh',
+                    'duolet',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 54,

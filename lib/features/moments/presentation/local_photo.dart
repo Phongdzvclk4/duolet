@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,16 +23,28 @@ final cloudPhotoProvider = FutureProvider.autoDispose.family<Uint8List, String>(
           .functions
           .invoke('media-download', body: {'path': filename.substring(9)})
           .timeout(const Duration(seconds: 30));
-      return response.data as Uint8List;
+      final bytes = response.data as Uint8List;
+      _retainPhotoBriefly(ref, bytes);
+      return bytes;
     }
     final bytes = await ref
         .read(firebaseStorageProvider)
         .ref(filename.substring(6))
         .getData(15 * 1024 * 1024);
     if (bytes == null) throw const LocalFailure('Ảnh không tồn tại.');
+    _retainPhotoBriefly(ref, bytes);
     return bytes;
   },
 );
+
+// Avoid downloading again when returning from detail/calendar. This cache is
+// memory-only; UID/couple changes above invalidate it, including after unpair.
+void _retainPhotoBriefly(Ref ref, Uint8List bytes) {
+  if (!ref.mounted || bytes.length > 2 * 1024 * 1024) return;
+  final link = ref.keepAlive();
+  final expiry = Timer(const Duration(seconds: 30), link.close);
+  ref.onDispose(expiry.cancel);
+}
 
 final localPhotoPathProvider = FutureProvider.family<String, String>(
   (ref, filename) => ref.read(localStoreProvider).imagePath(filename),

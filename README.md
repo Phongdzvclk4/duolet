@@ -1,4 +1,4 @@
-# annrh — Flutter + Supabase / Firebase
+# duolet — Flutter + Supabase / Firebase
 
 Backend online hiện tại dùng **Supabase**. Đã có project thật tại Singapore, database/RLS/private Storage và Edge Function tải media. Trong Android Studio chọn **Supabase online**, hoặc chạy:
 
@@ -8,7 +8,7 @@ flutter run --dart-define-from-file=config/supabase.local.json
 
 Xem [SUPABASE.md](docs/SUPABASE.md) để đăng ký, triển khai và bàn giao. Đăng ký gồm ngày sinh và giới tính, vào app ngay không cần xác nhận email. Local demo và Firebase Emulator bên dưới vẫn giữ riêng. Push nền chưa hoàn tất.
 
-Phiên bản 0.3.0: giao diện theo ảnh tham khảo của người dùng, ba trang vuốt ngang **Camera / Trang chủ / Hồ sơ**. Trang chủ giữ Đăng ảnh, PhotoBooth, Không gian ảnh và Kỷ niệm. Bỏ mini-game, quảng cáo/điểm thưởng và các mục cũ khỏi điều hướng.
+Phiên bản 0.3.0: giao diện theo ảnh tham khảo của người dùng, ba trang vuốt ngang **Camera / Trang chủ / Chat**. Trang chủ có Đăng ảnh, PhotoBooth, Không gian ảnh, Kỷ niệm và Trò chơi; Hồ sơ mở từ avatar.
 
 ## Chạy local ngay
 
@@ -78,4 +78,4 @@ Backend test chạy trực tiếp với Firestore/Storage Emulator. App test ch�
 - [Trạng thái bàn giao](docs/HANDOFF.md)
 - [Schema, API, rules, giới hạn](docs/BACKEND.md)
 
-Git local đã có lịch sử. Đưa lên repo GitHub private rỗng khi có remote: `git remote add origin https://github.com/YOUR_ACCOUNT/annrh.git` rồi `git push -u origin main`. Không force push repo đã có dữ liệu. CI Flutter/backend có sẵn, chưa chạy trên GitHub khi chưa có remote.
+Mã nguồn: [Phongdzvclk4/duolet](https://github.com/Phongdzvclk4/duolet), nhánh `main`. CI kiểm tra Flutter, Firebase và PostgreSQL/Supabase. Xem `docs/HANDOFF.md` để biết những kiểm tra đã chạy thực tế và phần còn lại.

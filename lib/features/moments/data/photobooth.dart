@@ -60,7 +60,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFFE6D4BF,
     textHex: 0xFF50373C,
     pattern: BoothFramePattern.solid,
-    caption: 'annrh  /  PHOTOBOOTH',
+    caption: 'duolet  /  PHOTOBOOTH',
   ),
   BoothFrame(
     id: 'basic-dark',
@@ -70,7 +70,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFF474247,
     textHex: 0xFFF7EFE7,
     pattern: BoothFramePattern.solid,
-    caption: 'annrh  •  STUDIO',
+    caption: 'duolet  •  STUDIO',
   ),
   BoothFrame(
     id: 'cute-pink',
@@ -80,7 +80,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFFF29AB8,
     textHex: 0xFF9C3057,
     pattern: BoothFramePattern.dots,
-    caption: 'cute moment  ♡  annrh',
+    caption: 'cute moment  ♡  duolet',
   ),
   BoothFrame(
     id: 'cute-orange',
@@ -90,7 +90,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFFF6A55D,
     textHex: 0xFF8E4912,
     pattern: BoothFramePattern.checker,
-    caption: 'orange day  •  annrh',
+    caption: 'orange day  •  duolet',
   ),
   BoothFrame(
     id: 'love-cherry',
@@ -100,7 +100,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFFE86A8D,
     textHex: 0xFF9B2145,
     pattern: BoothFramePattern.hearts,
-    caption: 'made for two  ♥  annrh',
+    caption: 'made for two  ♥  duolet',
   ),
   BoothFrame(
     id: 'love-cupid',
@@ -110,7 +110,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFFD9536F,
     textHex: 0xFF8C243C,
     pattern: BoothFramePattern.hearts,
-    caption: 'cupid hotline  ♥  annrh',
+    caption: 'cupid hotline  ♥  duolet',
   ),
   BoothFrame(
     id: 'teen-checker',
@@ -120,7 +120,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFF2B2B2B,
     textHex: 0xFF1A1A1A,
     pattern: BoothFramePattern.checker,
-    caption: 'Y2K SNAP  •  annrh',
+    caption: 'Y2K SNAP  •  duolet',
   ),
   BoothFrame(
     id: 'teen-sky',
@@ -130,7 +130,7 @@ const boothFrames = <BoothFrame>[
     accentHex: 0xFF8FB0F7,
     textHex: 0xFF2C4A88,
     pattern: BoothFramePattern.stripes,
-    caption: 'cloudy date  •  annrh',
+    caption: 'cloudy date  •  duolet',
   ),
 ];
 

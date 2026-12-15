@@ -386,7 +386,7 @@ class _FramePreviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'annrh',
+                      'duolet',
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/providers/backend_providers.dart';
 import '../local/data/local_store.dart';
 import '../local/models/local_session.dart';
+import '../moments/data/upload_image.dart';
 import 'cloud_repository.dart';
 
 /// RPCs derive identity, membership, time and streak entirely on the server.
@@ -114,7 +116,7 @@ class SupabaseRepository extends CloudRepository {
       final operation = kind.type == 'image'
           ? storage.uploadBinary(
               object,
-              await file.readAsBytes(),
+              await compute(prepareUploadImage, path),
               fileOptions: options,
               retryAttempts: 0,
             )

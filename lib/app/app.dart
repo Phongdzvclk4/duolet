@@ -58,7 +58,7 @@ class CoupleApp extends ConsumerWidget {
     }
     return MaterialApp.router(
       scaffoldMessengerKey: appMessengerKey,
-      title: 'annrh',
+      title: 'duolet',
       debugShowCheckedModeBanner: false,
       theme: appTheme,
       locale: const Locale('vi'),

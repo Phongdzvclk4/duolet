@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:couple_app/core/providers/backend_providers.dart';
 import 'package:couple_app/core/providers/firebase_providers.dart';
 import 'package:couple_app/features/local/application/local_session_controller.dart';
+import 'package:couple_app/features/moments/presentation/local_photo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
@@ -57,26 +59,55 @@ void main() {
         );
         expect(c.read(localSessionProvider).hasError, isFalse);
         final file = File('${dir.path}/camera.jpg');
-        await file.writeAsBytes(
-          image.encodeJpg(
-            image.Image(width: 16, height: 16)
-              ..clear(image.ColorRgb8(160, 90, 120)),
-          ),
-        );
+        final source = image.Image(width: 1800, height: 1000);
+        final random = Random(42);
+        for (final pixel in source) {
+          pixel.setRgb(
+            random.nextInt(256),
+            random.nextInt(256),
+            random.nextInt(256),
+          );
+        }
+        await file.writeAsBytes(image.encodeJpg(source, quality: 95));
         final s = c.read(localSessionProvider).requireValue;
+        final uploadTimer = Stopwatch()..start();
         await api.publish(file.path, s.selectedId, s.activeCouple!.id);
+        uploadTimer.stop();
         await eventually(
           () =>
               c.read(localSessionProvider).asData?.value.posts.isNotEmpty ==
               true,
         );
         final post = c.read(localSessionProvider).requireValue.posts.last;
+        final downloadTimer = Stopwatch()..start();
         final bytes = await partner.functions.invoke(
           'media-download',
           body: {'path': post.filename.substring(9)},
         );
+        downloadTimer.stop();
         expect(bytes.data, isA<Uint8List>());
-        expect(image.decodeJpg(bytes.data as Uint8List), isNotNull);
+        final downloaded = bytes.data as Uint8List;
+        expect(image.decodeJpg(downloaded)!.width, 1600);
+        expect(downloaded.length, lessThan((await file.length()) ~/ 2));
+        final photoSubscription = c.listen(
+          cloudPhotoProvider(post.filename),
+          (_, _) {},
+        );
+        final firstLoad = await c.read(
+          cloudPhotoProvider(post.filename).future,
+        );
+        photoSubscription.close();
+        final cachedLoad = await c.read(
+          cloudPhotoProvider(post.filename).future,
+        );
+        expect(identical(firstLoad, cachedLoad), isTrue);
+        // Timings are observations on this network, not a latency guarantee.
+        // ignore: avoid_print
+        print(
+          'Media: ${await file.length()} -> ${downloaded.length} bytes; '
+          'upload+publish ${uploadTimer.elapsedMilliseconds} ms; '
+          'partner download ${downloadTimer.elapsedMilliseconds} ms; cache reused',
+        );
         expect(c.read(localSessionProvider).requireValue.serverStreakCount, 1);
         await api.unpair();
         await eventually(

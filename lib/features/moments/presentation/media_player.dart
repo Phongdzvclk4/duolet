@@ -43,7 +43,7 @@ Future<void> shareMoment(
   await SharePlus.instance.share(
     ShareParams(
       files: [XFile(file.path)],
-      title: 'Khoảnh khắc annrh',
+      title: 'Khoảnh khắc duolet',
       sharePositionOrigin: origin,
     ),
   );

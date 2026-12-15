@@ -97,7 +97,7 @@ class _MomentPosterState extends State<MomentPoster> {
                     bottom: 18,
                     child: IgnorePointer(
                       child: Text(
-                        'annrh  •  made for two',
+                        'duolet  •  made for two',
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,

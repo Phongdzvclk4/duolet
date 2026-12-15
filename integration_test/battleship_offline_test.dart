@@ -58,7 +58,9 @@ void main() {
       await fire(
         List.generate(64, (i) => i).firstWhere((i) => !fleet.contains(i)),
       );
-      expect(find.text('Chuyển máy cho Người 2'), findsOneWidget);
+      expect(find.byType(BattleshipBoard), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('reveal-player')), findsNothing);
+      expect(find.textContaining('Lượt bắn · Người 2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

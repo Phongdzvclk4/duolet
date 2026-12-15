@@ -263,12 +263,12 @@ void main() {
         });
       }
       await fire(63);
-      expect(find.byType(BattleshipBoard), findsNothing);
-      expect(find.text('Chuyển máy cho Người 2'), findsOneWidget);
-      await reveal();
+      expect(find.byType(BattleshipBoard), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('reveal-player')), findsNothing);
+      expect(find.textContaining('Lượt bắn · Người 2'), findsOneWidget);
       await fire(63, target: 0);
-      expect(find.text('Chuyển máy cho Người 1'), findsOneWidget);
-      await reveal();
+      expect(find.byType(BattleshipBoard), findsNWidgets(2));
+      expect(find.textContaining('Lượt bắn · Người 1'), findsOneWidget);
       for (var i = 0; i < targets.length; i++) {
         expect(find.textContaining('Lượt bắn · Người 1'), findsOneWidget);
         if (i == 1) {

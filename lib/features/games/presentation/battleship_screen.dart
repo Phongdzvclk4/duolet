@@ -105,7 +105,6 @@ class _BattleshipScreenState extends ConsumerState<BattleshipScreen> {
         }
       } else {
         _turn = target;
-        _covered = true;
       }
     });
   }

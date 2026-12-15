@@ -639,7 +639,7 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    isSelected ? '2 ngón xoay/zoom' : 'annrh pin',
+                    isSelected ? '2 ngón xoay/zoom' : 'duolet pin',
                     style: TextStyle(
                       color: isSelected
                           ? const Color(0xFF2869CC)

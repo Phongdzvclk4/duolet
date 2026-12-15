@@ -96,7 +96,7 @@ class _PhotoBoothResultScreenState
     });
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã đăng PhotoBooth lên annrh!')),
+        const SnackBar(content: Text('Đã đăng PhotoBooth lên duolet!')),
       );
     }
   }
@@ -131,7 +131,7 @@ class _PhotoBoothResultScreenState
     try {
       await ref
           .read(photoExportServiceProvider)
-          .shareImage(_photoPath, text: 'PhotoBooth từ annrh');
+          .shareImage(_photoPath, text: 'PhotoBooth từ duolet');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -231,7 +231,7 @@ class _PhotoBoothResultScreenState
                   icon: Icon(
                     _published ? Icons.check_circle_outline : Icons.send,
                   ),
-                  label: Text(_published ? 'Đã đăng lên annrh' : 'Đăng ảnh'),
+                  label: Text(_published ? 'Đã đăng lên duolet' : 'Đăng ảnh'),
                 ),
                 if (_published) ...[
                   const SizedBox(height: 8),

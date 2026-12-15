@@ -311,7 +311,7 @@ const truthDarePrompts = <TruthDarePrompt>[
     id: 'dk-d5',
     mode: TruthDareMode.drinkKing,
     kind: TruthDareKind.dare,
-    text: 'Chụp ảnh check-in ly nước hôm nay và đăng một khoảnh khắc annrh.',
+    text: 'Chụp ảnh check-in ly nước hôm nay và đăng một khoảnh khắc duolet.',
     penalty: 'Từ chối: uống 1 ngụm.',
   ),
 ];

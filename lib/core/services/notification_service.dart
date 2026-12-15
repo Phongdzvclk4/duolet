@@ -70,7 +70,7 @@ class NotificationService {
     _message ??= FirebaseMessaging.onMessage.listen((message) {
       appMessengerKey.currentState?.showSnackBar(
         SnackBar(
-          content: const Text('Bạn có tin nhắn mới trên annrh.'),
+          content: const Text('Bạn có tin nhắn mới trên duolet.'),
           action: SnackBarAction(
             label: 'Mở',
             onPressed: () {

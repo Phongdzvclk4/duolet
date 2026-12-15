@@ -19,8 +19,6 @@ Deno.serve(async (req: Request) => {
   if (!authorization.startsWith('Bearer ')) return fail(401, 'Bạn cần đăng nhập.');
   try {
     const userHeaders = { apikey: anon, Authorization: authorization, 'Content-Type': 'application/json' };
-    const auth = await fetch(`${base}/auth/v1/user`, { headers: userHeaders });
-    if (!auth.ok) return fail(401, 'Phiên đăng nhập hết hạn.');
     const { path } = await req.json();
     if (typeof path !== 'string' || path.length > 300 || !/^[a-f0-9-]+\/[a-f0-9-]+\.(jpg|jpeg|png|webp|mp4|mov)$/.test(path)) {
       return fail(400, 'Đường dẫn không hợp lệ.');
@@ -28,6 +26,9 @@ Deno.serve(async (req: Request) => {
     const permission = await fetch(`${base}/rest/v1/rpc/annrh_media_access`, {
       method: 'POST', headers: userHeaders, body: JSON.stringify({ p_path: path }),
     });
+    // PostgREST verifies the JWT; the RPC also requires an authenticated UID.
+    // No extra Auth round trip is needed before the same permission check.
+    if (permission.status === 401) return fail(401, 'Phiên đăng nhập hết hạn.');
     if (!permission.ok || (await permission.json()) !== true) return fail(403, 'Bạn không còn quyền xem ảnh/video này.');
     const file = await fetch(`${base}/storage/v1/object/authenticated/annrh-media/${path}`, {
       headers: { apikey: service, Authorization: `Bearer ${service}` },

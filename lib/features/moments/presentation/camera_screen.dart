@@ -336,7 +336,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                           icon: const Icon(Icons.close),
                         ),
                         Text(
-                          widget.photobooth ? 'PhotoBooth' : 'annrh',
+                          widget.photobooth ? 'PhotoBooth' : 'duolet',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 2,

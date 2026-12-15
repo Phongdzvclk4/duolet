@@ -1,4 +1,21 @@
-# Bàn giao annrh 0.3.0 — 14/12/2026
+# Bàn giao duolet 0.3.0 — 14/12/2026
+
+## Rà soát và tối ưu ảnh — 15/12/2026
+
+JPEG từ 350 KB được xử lý trong isolate: giữ tỷ lệ/hướng EXIF, cạnh dài tối đa 1600 px, chất lượng 82; chỉ dùng bản nén nếu nhỏ hơn. Không sửa file gốc, giữ preview và UUID thử lại. PNG/WebP giữ nguyên để không mất trong suốt/animation. Ảnh tải về tối đa 2 MB được giữ trong RAM 30 giây để mở lại không gọi mạng; cache phụ thuộc UID/couple nên bị hủy khi đăng xuất/đổi cặp. Không ghi cache ảnh private xuống đĩa. Edge Function bỏ lần gọi Auth thừa: PostgREST vẫn xác thực JWT và RPC vẫn kiểm tra UID/quyền xem mỗi request, không dùng public URL. Đã deploy `media-download` lên project thật.
+
+Kiểm chứng: analyze toàn repo không lỗi; 31 unit/widget tests đạt, live test skip trong suite thường; chạy live Flutter SDK riêng và cloud smoke đều đạt đăng ký/chat/ghép/streak, đăng JPEG lớn, tải bằng tài khoản partner, cache reuse, người ngoài bị từ chối và unpair thu hồi quyền. Ảnh nhiễu thử 4.351.756 → 2.023.330 bytes; upload+publish 1172 ms, partner download 3093 ms trên mạng máy dev, không phải cam kết độ trễ cho mọi mạng. Fixtures đã được dọn theo UID, không dùng tài khoản thật. PostgreSQL 17 backend tests và Firebase JS syntax checks đạt; chưa chạy lại Firebase Emulator hoặc iOS thật lần này. Android debug build Supabase đạt, APK mới tại `D:/CaNhan/duolet-supabase-debug.apk`.
+
+Xóa screenshot cũ không có tham chiếu `docs/local-home.png` và log Firestore local. Rà tham chiếu các Dart files không thấy file nguồn rời; giữ Firebase/local/Supabase vì đều còn entrypoint/test hỗ trợ. Không xóa dữ liệu người dùng, migrations, cấu hình local hoặc credentials. README cập nhật điều hướng và repo GitHub thật. Bao gồm đổi tên duolet và bỏ xác nhận sau phát trượt từ hai yêu cầu trước.
+
+## Phá tàu đổi lượt ngay khi trượt — 15/12/2026
+
+Offline bỏ màn che/xác nhận sau mỗi phát trượt: giữ nguyên hai bàn, đổi người bắn và pháo chỉ lượt ngay. Bắn trúng vẫn giữ lượt. Màn che trong bước giấu tàu và bắt đầu trận giữ nguyên. Cập nhật regression widget/integration theo luồng mới; chỉ chạy test phá tàu và analyze file liên quan, không chạy lại toàn bộ suite hoặc build APK.
+
+## Đổi tên hiển thị duolet — 15/12/2026
+
+Đổi tên trên màn đăng nhập, tiêu đề app, poster, Camera, PhotoBooth, thông báo và nhãn Android/iOS thành duolet. Giữ nguyên ID ứng dụng, URL callback, RPC, bucket và khóa lưu dữ liệu để tương thích backend hiện tại. Không chạy lại test hoặc build theo yêu cầu đổi tên đơn giản của người dùng; APK đã xuất trước đó vẫn mang tên cũ, cần Run/build lại để cập nhật.
+
 
 ## Phá tàu theo ảnh và trúng được bắn tiếp — 15/12/2026
 
