@@ -4,12 +4,14 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Chụp khoảnh khắc để gửi cho người bạn đã ghép cặp.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Chọn ảnh để đăng khoảnh khắc và thêm vào cây kỷ niệm của bạn.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Gần nhau</string>
+	<string>annrh</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -49,6 +51,13 @@
 			</array>
 		</dict>
 	</dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array><string>io.annrh.app</string></array>
+		</dict>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

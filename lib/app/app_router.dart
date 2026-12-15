@@ -3,104 +3,135 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/providers/firebase_providers.dart';
+import '../core/providers/backend_providers.dart';
 import '../core/widgets/status_view.dart';
-import '../features/auth/presentation/login_screen.dart';
-import '../features/games/presentation/games_screen.dart';
-import '../features/home/presentation/home_screen.dart';
-import '../features/pairing/presentation/pairing_screen.dart';
-import '../features/pairing/presentation/local_pairing_screen.dart';
-import '../features/home/presentation/local_home_screen.dart';
-import '../features/chat/presentation/chat_screen.dart';
-import '../features/moments/presentation/moments_screen.dart';
-import '../features/moments/presentation/camera_screen.dart';
+import 'app_keys.dart';
+import '../features/auth/presentation/annrh_login_screen.dart';
+import '../features/home/presentation/annrh_shell.dart';
 import '../features/local/application/local_session_controller.dart';
+import '../features/pairing/presentation/local_pairing_screen.dart';
+import '../features/pairing/presentation/system_match_screen.dart';
+import '../features/chat/presentation/chat_screen.dart';
+import '../features/chat/presentation/conversations_screen.dart';
+import '../features/games/presentation/battleship_screen.dart';
+import '../features/games/presentation/caro_screen.dart';
+import '../features/games/presentation/couple_sync_screen.dart';
+import '../features/games/presentation/food_picker_screen.dart';
+import '../features/games/presentation/games_hub_screen.dart';
+import '../features/games/presentation/truth_or_dare_screen.dart';
+import '../features/moments/data/photobooth.dart';
+import '../features/moments/presentation/camera_screen.dart';
+import '../features/moments/presentation/photo_library_screen.dart';
+import '../features/moments/presentation/photo_space_screen.dart';
+import '../features/moments/presentation/photobooth_result_screen.dart';
+import '../features/moments/presentation/photobooth_setup_screen.dart';
+import '../features/moments/presentation/post_detail_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final isDemo = ref.read(demoModeProvider);
-  // Listen rather than watch: keep the same router during auth/profile changes.
   final refresh = _RouterRefresh();
-  ref.listen(authStateProvider, (_, next) => refresh.refresh());
-  ref.listen(activeCoupleIdProvider, (_, next) => refresh.refresh());
-  if (isDemo) ref.listen(localSessionProvider, (_, next) => refresh.refresh());
-
+  ref.listen(backendUserIdProvider, (_, next) => refresh.refresh());
+  ref.listen(localSessionProvider, (_, next) => refresh.refresh());
   final router = GoRouter(
+    navigatorKey: appNavigatorKey,
     initialLocation: '/',
     refreshListenable: refresh,
     redirect: (context, state) {
-      if (isDemo) {
-        final path = state.uri.path;
-        if (path == '/login' || path == '/session') return '/';
-        if (path == '/chat' || path == '/moments' || path == '/camera') {
-          final local = ref.read(localSessionProvider).asData?.value;
-          if (local == null) return '/';
-          if (local.activeCouple == null) return '/pairing';
-        }
-        return null;
-      }
-      final auth = ref.read(authStateProvider);
       final path = state.uri.path;
-      // Local mini-games remain usable even if the auth service is unavailable.
-      if (path == '/games') return null;
-      if (auth.isLoading || auth.hasError) {
+      final local = ref.read(localSessionProvider);
+      if (!ref.read(demoModeProvider)) {
+        final auth = ref.read(backendUserIdProvider);
+        if (auth.isLoading || auth.hasError) {
+          return path == '/session' ? null : '/session';
+        }
+        if (auth.asData?.value == null) {
+          return path == '/login' ? null : '/login';
+        }
+      }
+      if (!local.hasValue || local.hasError) {
         return path == '/session' ? null : '/session';
       }
-      final loggedIn = auth.asData?.value != null;
-      final public = path == '/login' || path == '/games';
-      if (!loggedIn && !public) return '/login';
-      if (loggedIn && (path == '/login' || path == '/session')) return '/';
-      if (path == '/chat' || path == '/moments' || path == '/camera') {
-        final couple = ref.read(activeCoupleIdProvider);
-        if (couple.isLoading || couple.hasError) return '/';
-        if (couple.asData?.value == null) return '/pairing';
+      if (!local.requireValue.loggedIn) {
+        return path == '/login' ? null : '/login';
+      }
+      if (path == '/login' || path == '/session') return '/';
+      if (path == '/chat' && local.requireValue.activeCouple == null) {
+        return '/conversations';
       }
       return null;
     },
     routes: [
+      GoRoute(path: '/', builder: (_, s) => const AnnrhShell()),
+      GoRoute(path: '/login', builder: (_, s) => const AnnrhLoginScreen()),
+      GoRoute(path: '/session', builder: (_, s) => const _SessionScreen()),
+      GoRoute(path: '/pairing', builder: (_, s) => const LocalPairingScreen()),
+      GoRoute(path: '/match', builder: (_, s) => const SystemMatchScreen()),
       GoRoute(
-        path: '/',
-        builder: (_, state) =>
-            isDemo ? const LocalHomeScreen() : const HomeScreen(),
+        path: '/conversations',
+        builder: (_, s) => const ConversationsScreen(),
       ),
-      GoRoute(path: '/login', builder: (_, state) => const LoginScreen()),
-      GoRoute(path: '/games', builder: (_, state) => const GamesScreen()),
+      GoRoute(path: '/chat', builder: (_, s) => const ChatScreen()),
+      GoRoute(path: '/camera', builder: (_, s) => const CameraScreen()),
+      GoRoute(path: '/profile', builder: (_, s) => const ProfileScreen()),
       GoRoute(
-        path: '/pairing',
-        builder: (_, state) =>
-            isDemo ? const LocalPairingScreen() : const PairingScreen(),
-      ),
-      GoRoute(path: '/session', builder: (_, state) => const _SessionScreen()),
-      GoRoute(
-        path: '/chat',
-        builder: (_, state) => isDemo
-            ? const ChatScreen()
-            : const _PendingScreen(
-                title: 'Trò chuyện',
-                message: 'Chat realtime sẽ được nối ở bước tiếp theo.',
-              ),
+        path: '/photobooth',
+        builder: (_, s) => const PhotoBoothSetupScreen(),
       ),
       GoRoute(
-        path: '/moments',
-        builder: (_, state) => isDemo
-            ? const MomentsScreen()
-            : const _PendingScreen(
-                title: 'Khoảnh khắc',
-                message: 'Chụp và gửi ảnh sẽ được nối ở bước tiếp theo.',
-              ),
+        path: '/photobooth/camera',
+        builder: (_, s) {
+          final extra = s.extra;
+          final (layout, frameId) = extra is (BoothLayout, String)
+              ? extra
+              : (BoothLayout.strip1x4, boothFrames.first.id);
+          return CameraScreen(
+            photobooth: true,
+            boothLayout: layout,
+            boothFrameId: frameId,
+          );
+        },
       ),
       GoRoute(
-        path: '/camera',
-        builder: (_, state) => isDemo
-            ? const CameraScreen()
-            : const _PendingScreen(
-                title: 'Camera',
-                message: 'Luồng ảnh Firebase chưa được kết nối.',
-              ),
+        path: '/photobooth/result',
+        builder: (_, s) {
+          final args = s.extra;
+          if (args is PhotoBoothResultArgs) {
+            return PhotoBoothResultScreen(args: args);
+          }
+          return const PhotoBoothSetupScreen();
+        },
+      ),
+      GoRoute(path: '/moments', builder: (_, s) => const PhotoLibraryScreen()),
+      GoRoute(
+        path: '/calendar',
+        builder: (_, s) => const MemoryCalendarScreen(),
+      ),
+      GoRoute(path: '/space', builder: (_, s) => const PhotoSpaceScreen()),
+      GoRoute(path: '/games', builder: (_, s) => const GamesHubScreen()),
+      GoRoute(
+        path: '/games/battleship',
+        builder: (_, s) => const BattleshipScreen(),
+      ),
+      GoRoute(path: '/games/caro', builder: (_, s) => const CaroScreen()),
+      GoRoute(
+        path: '/games/food',
+        builder: (_, s) => const FoodPickerGameScreen(),
+      ),
+      GoRoute(
+        path: '/games/truth-or-dare',
+        builder: (_, s) => const TruthOrDareGameScreen(),
+      ),
+      GoRoute(
+        path: '/games/couple-sync',
+        builder: (_, s) => const CoupleSyncGameScreen(),
+      ),
+      GoRoute(
+        path: '/post/:id',
+        builder: (_, s) => PostDetailScreen(id: s.pathParameters['id']!),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('Không tìm thấy trang')),
       body: StatusView(
-        title: 'Trang này không tồn tại',
+        title: 'Trang không tồn tại',
         onRetry: () => context.go('/'),
       ),
     ),
@@ -120,25 +151,18 @@ class _SessionScreen extends ConsumerWidget {
   const _SessionScreen();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authStateProvider);
+    final local = ref.watch(localSessionProvider);
+    final auth = ref.watch(backendUserIdProvider);
     return Scaffold(
-      body: auth.hasError
+      body: local.hasError || auth.hasError
           ? StatusView(
-              title: 'Không thể kiểm tra phiên đăng nhập',
-              onRetry: () => ref.invalidate(authStateProvider),
+              title: 'Không thể tải phiên làm việc',
+              onRetry: () {
+                ref.invalidate(localSessionProvider);
+                ref.invalidate(backendUserIdProvider);
+              },
             )
           : const StatusView(loading: true),
     );
   }
-}
-
-class _PendingScreen extends StatelessWidget {
-  const _PendingScreen({required this.title, required this.message});
-  final String title;
-  final String message;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
-    body: StatusView(title: 'Đang phát triển', message: message),
-  );
 }

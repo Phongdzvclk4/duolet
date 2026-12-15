@@ -1,59 +1,67 @@
-# Bàn giao — 14/12/2026 — v0.2.0
+# Bàn giao annrh 0.3.0 — 14/12/2026
 
-## Hiện trạng
+## Chat, đăng ảnh và kỷ niệm — 15/12/2026
 
-**Bản thử toàn luồng local trên một thiết bị**, chưa phải MVP cloud. Người dùng đã yêu cầu mô phỏng nhiều người để thử trước Firebase. Chưa có Firebase project hoặc GitHub remote.
+Giữ một MaterialApp.router sau bootstrap, không thay cả cây điều hướng khi snapshot realtime lỗi/loading. Auth UID stream distinct; lỗi đồng bộ tạm thời giữ snapshot cùng UID và hiển thị SnackBar thử lại. SupabaseRepository chủ động refresh session sau RPC ghi để chat/ảnh không phải chờ Realtime. Ảnh dùng uploadBinary, tắt retry ẩn của Storage, có timeout và giữ UUID/object bất biến cho thử lại; query session có timeout để không khóa vòng refresh vô hạn. Camera giữ preview khi lỗi; tải media có giới hạn chờ. Đã kiểm thử Flutter SDK thật trên cloud: gửi 3 tin/phản hồi liên tiếp, publish JPEG và đọc bytes giải mã được, streak và unpair; fixture dọn đúng UID.
 
-Đã làm:
+Thêm đếm ngày ghép (ngày ghép là ngày 1, UTC+7) dưới chat, tách khỏi streak. Chạm vào bộ đếm xem 10/100/365/1000 ngày và 5/6/7 năm. Năm dùng anniversary lịch thật, 29/2 về 28/2 ở năm không nhuận. Supabase migration `202612150003_relationship_milestones.sql` đã deploy: ghi mốc đến hạn khi tải session, RLS chỉ active couple, receipt riêng từng user/couple/mốc để không báo lặp giữa lần mở app/thiết bị. Popup chúc mừng hiện khi app mở, gom các mốc chưa xem; đây chưa phải push nền khi app đóng. Local có receipt trong snapshot. Firebase legacy chưa triển khai RPC receipt mới, online hiện dùng Supabase.
 
-- Flutter Android/iOS, Riverpod/GoRouter; local và Firebase mode tách rõ, Firebase lỗi không tự fallback.
-- Ba hồ sơ An/Bình/Chi, đổi vai ngay trong app; các màn local có nhãn ngày mô phỏng UTC+7.
-- Mã mời dùng một lần/hạn 24 giờ, chống tự ghép và ghép thêm khi đang ACTIVE; hủy cặp trả hai người về độc thân. Cặp mới tách lịch sử và streak.
-- Chat text, ảnh chung hai phía, trạng thái rỗng/lỗi/đang lưu. Đổi người/cặp xóa draft và guard trang riêng tư.
-- Camera thật bằng camera ^0.12.2, enableAudio=false; init/dispose/capture được xếp hàng theo lifecycle; preview/chụp lại/xác nhận gửi, từ chối quyền có hướng dẫn/thử lại. Chưa nối Firebase upload.
-- Album và ảnh trong chat. File ảnh lưu Application Support, filename tương đối trong JSON. Ảnh gửi thất bại được cleanup, không sửa snapshot trước khi lưu thành công.
-- Streak tính từ sự kiện gửi tin/ảnh theo ngày UTC+7, cả hai đủ mới tăng một lần, ngày thiếu đã kết thúc reset. Đồng hồ mô phỏng tiến ngày chung, không sửa giờ OS.
-- Session file ghi .next rồi rename; một writer, chặn bấm trùng, rollback state khi ghi lỗi. Dữ liệu hỏng báo lỗi thay vì tự reset.
-- Mini-game như v0.1; danh sách món ăn hiện dùng chung trong mô phỏng.
-- AuthRepository/form Firebase email-password giữ nguyên; rules khóa feature cloud chưa hoàn tất; CI format/analyze/unit/widget tests.
+Kiểm chứng PostgreSQL 17 đạt mốc đến hạn/chưa đến, đủ 7 mốc, idempotency, receipt từng người và RLS người ngoài. 25 unit/widget tests đạt (1 live test skip mặc định), analyze lib/test/integration_test không lỗi. Widget regression gửi liên tiếp giữ trang chat và giữ session khi lỗi realtime đạt; tests lịch UTC+7/leap anniversary/dedup đạt. Mã nguồn chuẩn bị commit trên main; remote GitHub chưa có, cần chủ tài khoản cung cấp URL repo trước khi push. Không đưa config local, fixture password hoặc server credentials vào Git.
 
-## Kiểm chứng phiên bản này
+## Đăng ký không cần email xác nhận — 15/12/2026
 
-- Analyzer sạch; 15 unit/widget tests đạt: game, bootstrap retry, Firebase route guards, local UI pair/chat/đổi vai/Chi bị chặn, invite/self/expiry/consumption/1-1, UTC+7 midnight/streak reset, history isolation, rollback/orphan image cleanup, stale camera context, double send, disk overwrite/reload và corrupted snapshot.
-- Android debug APK đã build và cài cập nhật thành công. Giữ kotlin.incremental=false để tránh lỗi Kotlin cache giữa workspace ổ D và Pub cache ổ C trên Windows.
-- Native integration test đạt trên emulator-5554 (Android 17/API 37): UI ghép An/Bình, đổi vai, gửi tin, chụp/gửi ảnh thật, đọc lại file session và streak=1. Dữ liệu test dùng thư mục riêng rồi dọn, không sửa session demo.
-- Đã build/cài/mở lại APK entrypoint lib/main.dart sau integration test; screenshot docs/local-home.png được cập nhật, logcat flutter:E/AndroidRuntime:E không có lỗi tại lần kiểm tra.
-- iOS chưa build/test trên Windows; cần Mac/Xcode + iPhone thật. Firebase live và GitHub CI chưa chạy.
+Theo yêu cầu mới nhất của chủ ứng dụng, đã deploy `auth.email.enable_confirmations=false` lên Supabase thật. Public signup trả session ngay, không gửi email; thông tin SMTP trong các mục lịch sử dưới đây không còn là điều kiện đăng ký. Tài khoản người dùng đã tạo trước đó hiện có trạng thái đăng nhập được, không cần bước xác nhận nữa.
 
-## Cách thử và tiếp tục
+Form đăng ký bắt buộc ngày/tháng/năm sinh và lựa chọn giới tính (Nam/Nữ/Khác/Không muốn tiết lộ); date picker dùng tiếng Việt. Local snapshot và Supabase profile lưu `birthday`/`gender`, sửa tên/ngày sinh không làm mất giới tính; hồ sơ cũ thiếu hai trường vẫn đọc được. Migration `202612150001_registration_profile.sql` kiểm tra metadata trong transaction Auth và trả dữ liệu qua session RPC; migration 002 thống nhất constraint ngày sinh với UTC+7. Không đổi membership/streak/RLS. Firebase legacy được cập nhật đọc/lưu fields tương ứng, chưa deploy Firebase cloud.
 
-- README.md: chạy project và GitHub sau này.
-- LOCAL_TEST.md: kịch bản ghép An/Bình, chat, camera, streak qua ngày và hủy/ghép Chi; lệnh integration test.
-- FIREBASE.md: cấu hình native, security/rules/transaction/timezone trước khi nối cloud.
+Đăng nhập sai email hoặc mật khẩu hiển thị đúng “mật khẩu hoặc tài khoản không đúng.” ở local/Supabase/Firebase. Email đăng ký trùng hướng dẫn chuyển sang đăng nhập. Timer chờ 30 giây không còn nhắc thư xác nhận; phản hồi về muộn được nhận nếu vẫn thuộc lượt gửi hiện tại, không cập nhật nhầm trạng thái nút của lượt mới.
 
-## Phân công hai dev
+Kiểm chứng: public Auth signup cloud đã trả access token ngay và lưu đúng ngày sinh/giới tính; cloud API smoke đạt chat/pair/streak/media/revoke và dọn fixture theo UID. PostgreSQL 17 đạt thêm kiểm tra ngày sinh sai/ngày tương lai/giới tính ngoài allowlist. 22 unit/widget tests đạt, analyze không lỗi. Android debug build đạt. Native regression trên Pixel_6a có lần không đồng bộ streak kịp và kéo theo test tiếp theo còn session; lần chạy lại bị đóng emulator-5556, lần máy ảo ẩn emulator-5580 bị offline giữa bài test. Đã thêm reset session giữa tests, không đánh dấu các lần native này là đạt; kiểm thử UI tích hợp trên máy ổn định vẫn cần chạy lại. Máy ảo ẩn đã dừng, fixtures cloud đều được dọn và không ảnh hưởng tài khoản người dùng.
 
-| Thời gian | Dev A — Flutter | Dev B — Firebase/backend |
-| --- | --- | --- |
-| Tuần 1 | Thử local trên máy thật, profile, bổ sung UX | Chốt schema, Firebase dev, profile/rules/emulator tests |
-| Tuần 2 | Pair UI + chat phân trang kết nối repository thật | Invite/pair/unpair callable transactions, rule tests |
-| Tuần 3 | Camera/upload retry/gallery thật | Storage validation/cleanup, streak idempotent, FCM |
-| Tuần 4 | Tích hợp, offline, quyền, thiết bị thật | Test race/reset ngày/unpair, vận hành và quotas |
+## Sửa màn đăng ký chờ vô hạn — 15/12/2026
 
-## Việc còn lại trước cloud MVP
+Biểu mẫu đăng nhập/đăng ký kiểm tra đầu vào trước khi gửi, giới hạn chờ 30 giây, luôn mở lại nút trong finally và giữ thông báo tiếng Việt ngay trên màn hình. Timeout đăng ký hướng dẫn kiểm tra email/thư rác hoặc đăng nhập vì request phía server có thể đã thành công; Future.timeout không hủy request gốc. Phản hồi cũ về sau timeout không thay đổi trạng thái nút của lần thử mới. Không đổi backend hoặc tắt xác nhận email.
 
-1. Chọn Firebase dev project và GitHub private repo; chốt app/bundle IDs trước đăng ký.
-2. Chốt schema users/couples/invites/messages/moments; tách profile riêng và FCM token khỏi dữ liệu partner đọc được.
-3. Viết backend tạo profile, invite/pair/unpair transactions + retry idempotency. Không port quyền đổi vai, đồng hồ mô phỏng hay tin tưởng snapshot local sang production.
-4. Tạo repository thật cho UI, chat phân trang/stream, upload với MIME/kích thước/cleanup. FileLocalStore hiện là backend mô phỏng; chưa có sync/migration dữ liệu demo lên Firebase.
-5. Port đặc tả streak sang backend, dùng server clock Asia/Ho_Chi_Minh. Rule chống client tự tăng streak/membership; test cạnh tranh và duplicate events.
-6. Chốt chính sách lịch sử/cache/xóa dữ liệu sau unpair. Local hiện giữ lịch sử cũ trên disk nhưng ẩn trong giao diện; không coi đây là bảo mật dữ liệu thật.
-7. Mood/presence (hoạt động gần đây hoặc RTDB/onDisconnect), NotificationService/token lifecycle/deep links; App Check/Crashlytics nếu cần.
-8. iOS permissions/lifecycle/ảnh thật trên Mac+iPhone; release signing/icon/privacy policy/xóa tài khoản trước phát hành.
-9. Local prototype chưa giới hạn/phân trang chat lớn, chưa backup hoặc encryption; gỡ app mất dữ liệu.
+Kiểm chứng: `dart format lib test` đạt (chỉ format hai file sửa/thêm), `flutter analyze` không lỗi (81.9 giây), `flutter test` đạt 22 tests. Test mới mô phỏng request không phản hồi, hết hạn, thử lại, phản hồi cũ về muộn và lỗi sau retry. Emulator-5554 phân giải/ping Supabase được; endpoint Auth từ máy dev phản hồi HTTP 401 khi không gửi API key. Chưa đủ bằng chứng xác định nguyên nhân request đăng ký thực tế treo; chưa xác nhận việc gửi email đến tài khoản người dùng. SMTP production vẫn là việc còn lại. Phiên debug cũ không attach lại được kịp, đã dừng đúng các tiến trình Flutter của app và chạy lại Supabase trên emulator-5554, không xóa dữ liệu app. Android debug build đạt (Gradle 51.1 giây, cài 6.9 giây); Supabase init thành công. Hot reload không thay đổi mã đạt 302 ms (compile 49 ms, reassemble 112 ms). Đây chưa phải benchmark reload khi sửa nhiều thư viện và chưa xác nhận đăng ký email thật end-to-end.
 
-## Git và review
+## Cập nhật Supabase online — 14/12/2026
 
-main là nhánh ổn định. Dùng feature branches, PR nhỏ, đồng đội review/CI trước merge. Dev A sở hữu presentation; Dev B functions/rules/backend contracts. Thống nhất models/repository trước khi cùng sửa.
+Theo yêu cầu mới, backend online chính chuyển sang Supabase. Đã tạo organization annrh (`bovymannizaalufnmejs`) và project annrh (`mnyfegldjszwztqawgkn`, Singapore), triển khai 3 migrations, private bucket, RLS, Realtime publication và Edge Function `media-download`. CLI đã link project; dry-run báo remote up to date. Firebase và local vẫn giữ như các chế độ riêng; lịch sử trạng thái Firebase ở dưới không mô tả backend online mới.
 
-Commit pubspec.lock; không commit build/.dart_tool/tokens/service-account/APNs/signing/local.properties. GitHub Actions kiểm tra format/analyze/tests; native camera integration cần thiết bị riêng. Cập nhật file này mỗi lần bàn giao.
+Flutter dùng `backend_providers.dart` để khởi tạo theo DEMO_MODE/BACKEND; SupabaseRepository nối vào session controller hiện tại. Các tính năng đã nối: đăng nhập/đăng ký xác nhận email, profile, ghép mã/hủy cặp/ghép người lạ opt-in, chat UUID idempotent, phản ứng/reply, đăng ảnh/video, streak transaction UTC+7, pinboard và phòng chơi revision. Giữ các thay đổi game/PhotoBooth hiện có. Thêm share sheet ảnh/video trong chi tiết bài đăng và bộ phát video; không tự động đăng vào Locket.
+
+Đặc biệt: kiểm thử thật phát hiện CDN của authenticated Storage có thể giữ quyền của JWT sau unpair. Migration 003 hạn chế direct GET còn chủ file; partner tải qua Edge Function xác minh JWT + membership mỗi request và trả no-store. Cloud test đã xác nhận cùng JWT vừa tải được sẽ bị 403 sau unpair. Không thể thu hồi file người dùng đã lưu ra thiết bị.
+
+Kiểm chứng: PostgreSQL 17 embedded đạt 9 nhóm checks (migrations, race pair/1-1, idempotency, streak UTC+7/liên tục/reset, RLS/media image+video/reply/reaction, pinboard/game revisions, revoke và match/cancel); cloud API smoke đã đạt và tự dọn đúng UID test; `integration_test/supabase_flow_test.dart` đã đạt trên Android 17 emulator với backend thật (26 giây sau build). `flutter analyze` không lỗi; 21 unit/widget tests đạt. Sửa test PhotoBooth đang treo vì file I/O trong fake async, cuộn tới category Love và chờ frame hữu hạn; không bỏ luồng kiểm thử. Sửa native FileProvider static call để Android biên dịch được.
+
+Chạy: chọn **Supabase online** trong Android Studio hoặc `flutter run --dart-define-from-file=config/supabase.local.json`. File config local chỉ có URL + public key, bị gitignore; máy khác dùng file example. DB password và server test credential lưu DPAPI ngoài repo, không đưa vào Flutter/GitHub/ZIP. Fixture Android được tạo riêng, xóa config và user sau test; không có tài khoản test cố định trên cloud.
+
+Xem [SUPABASE.md](SUPABASE.md) cho deploy và quy trình kiểm thử. Push FCM/APNs nền, SMTP production, quota/orphan cleanup, xóa tài khoản, phân trang và iOS thật vẫn còn. Game server hiện kiểm membership/revision/payload, chưa xác thực luật từng lượt/chống gian lận Battleship. Các RPC SECURITY DEFINER được cấp authenticated là chủ đích và có kiểm UID, không mở ghi bảng để xử lý cảnh báo Advisor.
+
+## Kết quả hiện tại
+
+UI theo ảnh người dùng: PageView trái camera nền đen, giữa dashboard pastel, phải là Ghép đôi và bắt đầu chat (hiển thị chat trực tiếp khi đã ghép đôi); Hồ sơ mở khi bấm avatar chữ cái ở góc trên bên phải dashboard. Bốn chức năng chính Đăng annrh/PhotoBooth/Không gian ảnh/Kỷ niệm cùng ô Trò chơi (gồm 3 trò: Chọn món đi date gói Sinh viên/Cao cấp + tự chọn món + quay/rút thẻ, Thật hay Thách chế độ Tìm hiểu nhau/Drink King, Hiểu ý nhau chơi 2 người trên 1 máy). PhotoBooth chuyển sang trang chọn kiểu khung (1×4, 2×2, 2×3, 2×4) và frame trang trí (Cute/Teen/Basic/Love), hỗ trợ chụp camera hoặc chọn từ thư viện, rồi xem trước, đăng annrh, tải về máy (MediaStore/Pictures/annrh trên Android) hoặc chia sẻ qua ứng dụng khác (FileProvider + Intent.ACTION_SEND). Đã gỡ route và source mini-game/màn cũ không dùng; lịch sử Git vẫn giữ phiên bản trước.
+
+Đăng nhập bắt buộc cả local/Firebase. Local có tài khoản mẫu và đăng ký mới (PBKDF2 salt), migrate snapshot v1 sang v2 giữ nội dung và yêu cầu đăng nhập lại. Có lịch, cây ảnh, gallery picker, PhotoBooth thật 4 khung, cảm xúc/trả lời ảnh, ghép mã/system match và streak.
+
+Backend Functions + Admin, Firestore/Storage rules, query client và Auth/Storage/Firebase modes đã được viết. Cloud Functions không tin UID/ngày/streak của client. FCM FID đăng ký thiết bị và notifyMessage có code, chưa test push online. Xem BACKEND.md cho contracts và giới hạn.
+
+## Trạng thái cloud
+
+CLI đã đăng nhập dưới tài khoản người dùng. Google Cloud project `annrh-couple-20261214` đã tạo; addFirebase vẫn lỗi 403 PERMISSION_DENIED. Firebase activation, database/bucket, billing và deploy chưa hoàn tất. Không chép credentials CLI vào repo. firebase_options.dart thật còn placeholder. Emulator project demo-annrh tách riêng, không dùng dữ liệu cloud.
+
+## Kiểm chứng
+
+- 18 unit/widget tests đạt (cập nhật 14/12/2026): bắt login, dashboard/profile qua avatar/logout, vuốt phải ghép đôi/chat trực tiếp, lịch/cây rỗng, chat guard, quyền post/reply/reaction, account salted hash, v1 migration, pair/streak/rollback/disk reload, 3 trò chơi cặp đôi (chọn món, thật hay thách, hiểu ý nhau), và PhotoBooth khung 1×4/2×2/2×3/2×4 + chọn frame + tải về/chia sẻ. Chưa chạy lại native integration test trên emulator Android thật cho channel MediaStore/FileProvider.
+- Cập nhật 14/12/2026: sửa test widget trò chơi để cuộn tới card “Thật hay Thách” trước khi tương tác và sửa route/cây ảnh dùng đợi giới hạn thay vì `pumpAndSettle`; [test/games_test.dart](../test/games_test.dart) và [test/app_test.dart](../test/app_test.dart) đã pass riêng, với 3 test/2 test tương ứng.
+- Backend Emulator rules/service test đã đạt: race pair, 1-1, idempotent send, streak UTC+7, membership/Storage/revoke. Chạy lại sau chỉnh sửa cuối trước commit.
+- Android Firebase end-to-end và camera integration đang xác nhận bản cuối; cập nhật kết quả trước bàn giao.
+- iOS/push thật/cloud deploy/GitHub CI chưa kiểm tra.
+
+## Người tiếp theo
+
+Dev A sở hữu Flutter presentation/camera/calendar/tree; Dev B sở hữu functions/rules/contracts. Hai người thống nhất schema và auth/session adapter trước thay đổi. Đọc README, LOCAL_TEST, BACKEND và FIREBASE.
+
+Ưu tiên: hoàn tất quyền Firebase activation, xác nhận chi phí/billing với chủ tài khoản, cấu hình FlutterFire/APNs, chạy tests, rồi deploy. Sau đó App Check/rate limits, orphan cleanup, phân trang, tài khoản/xóa dữ liệu, offline và iPhone thật. Không coi app local hoặc Emulator là production đã triển khai.
+
+GitHub chưa có remote. CI đã có Flutter và backend rules tests, các native integration chạy riêng trên emulator/device. Giữ lockfiles, không commit build/node_modules/credentials. Các APK debug chỉ để thử.

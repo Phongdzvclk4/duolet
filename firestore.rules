@@ -1,14 +1,51 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Starter only: profile reads work; all client writes are closed until the
-    // membership/invite backend and its rule tests are implemented.
+    function signed() { return request.auth != null; }
+    function active(cid) {
+      return signed() && cid is string &&
+        get(/databases/$(database)/documents/couples/$(cid)).data.status == 'ACTIVE' &&
+        request.auth.uid in get(/databases/$(database)/documents/couples/$(cid)).data.memberIds;
+    }
+    function partner(uid) {
+      let mine = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeCoupleId;
+      return active(mine) && uid in get(/databases/$(database)/documents/couples/$(mine)).data.memberIds;
+    }
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if signed() && (request.auth.uid == uid || partner(uid));
+      allow write: if false;
+      match /pinboard/{itemId} {
+        allow read, write: if signed() && request.auth.uid == uid;
+      }
+      match /devices/{deviceId} {
+        allow read, delete: if signed() && request.auth.uid == uid;
+        allow create, update: if signed() && request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly(['fid', 'platform', 'updatedAt']) &&
+          request.resource.data.fid is string && request.resource.data.fid.size() < 4096 &&
+          request.resource.data.platform in ['android', 'ios'] && request.resource.data.updatedAt == request.time;
+      }
+    }
+    match /couples/{cid} {
+      allow read: if active(cid);
+      allow write: if false;
+      match /pinboard/{itemId} {
+        allow read, create, update, delete: if active(cid);
+      }
+      match /gameRooms/{roomId} {
+        allow read, create, update: if active(cid);
+        allow delete: if false;
+      }
+      match /{subcollection}/{id} {
+        allow read: if subcollection in ['messages', 'days'] && active(cid);
+        allow write: if false;
+      }
+    }
+    match /posts/{id} {
+      allow read: if signed() && (resource.data.ownerId == request.auth.uid ||
+        (active(resource.data.coupleId) && resource.data.ownerId in
+          get(/databases/$(database)/documents/couples/$(resource.data.coupleId)).data.memberIds));
       allow write: if false;
     }
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }

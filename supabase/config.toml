@@ -1,0 +1,25 @@
+project_id = "annrh"
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+[auth]
+enabled = true
+site_url = "io.annrh.app://login-callback/"
+additional_redirect_urls = ["io.annrh.app://login-callback/"]
+enable_signup = true
+[auth.email]
+enabled = true
+enable_confirmations = false
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[functions.media-download]
+verify_jwt = false

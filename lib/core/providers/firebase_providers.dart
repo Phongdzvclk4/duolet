@@ -10,18 +10,56 @@ import '../../firebase_options.dart';
 
 // Explicit mode: Firebase failures never silently switch to demo data.
 const demoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: true);
+const useFirebaseEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
+const firebaseEmulatorHost = String.fromEnvironment(
+  'FIREBASE_EMULATOR_HOST',
+  defaultValue: '10.0.2.2',
+);
 final demoModeProvider = Provider<bool>((ref) => demoMode);
 const functionsRegion = String.fromEnvironment(
   'FUNCTIONS_REGION',
   defaultValue: 'asia-southeast1',
 );
 
-final firebaseBootstrapProvider = FutureProvider<void>((ref) async {
-  if (demoMode) return;
+@pragma('vm:entry-point')
+Future<void> firebaseMessageBackground(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+  }
+}
+
+final firebaseBootstrapProvider = FutureProvider<void>((ref) async {
+  if (demoMode) return;
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(
+      options: useFirebaseEmulators
+          ? const FirebaseOptions(
+              // Well-formed placeholder for native SDK validation; demo project only.
+              apiKey: 'AIzaSy000000000000000000000000000000000',
+              appId: '1:1234567890:android:0000000000000000000000',
+              messagingSenderId: '1234567890',
+              projectId: 'demo-annrh',
+              storageBucket: 'demo-annrh.appspot.com',
+            )
+          : DefaultFirebaseOptions.currentPlatform,
+    );
+    if (useFirebaseEmulators) {
+      await FirebaseAuth.instance.useAuthEmulator(firebaseEmulatorHost, 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator(
+        firebaseEmulatorHost,
+        8080,
+      );
+      await FirebaseStorage.instance.useStorageEmulator(
+        firebaseEmulatorHost,
+        9199,
+      );
+      FirebaseFunctions.instanceFor(region: functionsRegion)
+          .useFunctionsEmulator(firebaseEmulatorHost, 5001);
+    } else {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessageBackground);
+    }
   }
 });
 

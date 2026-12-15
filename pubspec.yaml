@@ -1,7 +1,7 @@
 name: couple_app
-description: Private moments and mini-games for two.
+description: annrh private moments, memories and conversations.
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 environment:
   sdk: '>=3.14.0 <4.0.0'
   flutter: '>=3.50.0'
@@ -20,6 +20,15 @@ dependencies:
   material_ui: ^1.13.0
   camera: ^0.12.2
   path_provider: ^2.1.6
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  cryptography: ^2.9.0
+  supabase_flutter: 2.18.5
+  video_player: 2.14.1
+  uuid: 4.5.3
+  share_plus: ^13.3.1
+  flutter_localizations:
+    sdk: flutter
 dev_dependencies:
   integration_test:
     sdk: flutter
@@ -28,5 +37,3 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
-  assets:
-    - assets/data/

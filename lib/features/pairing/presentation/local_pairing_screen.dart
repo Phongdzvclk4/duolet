@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../local/application/local_session_controller.dart';
-import '../../local/models/local_session.dart';
 import '../../local/presentation/local_scaffold.dart';
 
 class LocalPairingScreen extends ConsumerStatefulWidget {
@@ -13,6 +12,8 @@ class LocalPairingScreen extends ConsumerStatefulWidget {
 
 class _LocalPairingScreenState extends ConsumerState<LocalPairingScreen> {
   final _code = TextEditingController();
+  String? _createdCode;
+  bool _busy = false;
   @override
   void dispose() {
     _code.dispose();
@@ -36,7 +37,7 @@ class _LocalPairingScreenState extends ConsumerState<LocalPairingScreen> {
           Text(
             couple == null
                 ? 'Một kết nối, hai người'
-                : 'Đã kết nối với ${demoUsers[couple.partnerOf(s.selectedId)]}',
+                : 'Đã kết nối với ${s.nameOf(couple.partnerOf(s.selectedId))}',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 16),
@@ -46,20 +47,29 @@ class _LocalPairingScreenState extends ConsumerState<LocalPairingScreen> {
           const SizedBox(height: 24),
           if (couple == null) ...[
             const Text(
-              '1. Tạo mã ở hồ sơ An.\n2. Đổi sang Bình bằng nút góc trên.\n3. Nhập mã để chấp nhận lời mời.',
+              'Tạo mã rồi gửi cho người ấy. Người nhận đăng nhập và nhập mã để chấp nhận. Nếu thử trên cùng máy, hãy đăng xuất và đăng nhập tài khoản còn lại.',
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => localAction(context, () async {
-                await ref.read(localSessionProvider.notifier).createInvite();
-              }),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() => _busy = true);
+                      await localAction(context, () async {
+                        final code = await ref
+                            .read(localSessionProvider.notifier)
+                            .createInvite();
+                        if (mounted) setState(() => _createdCode = code);
+                      });
+                      if (mounted) setState(() => _busy = false);
+                    },
               child: const Text('Tạo mã mời mới'),
             ),
-            if (invites.isNotEmpty) ...[
+            if (_createdCode != null || invites.isNotEmpty) ...[
               const SizedBox(height: 16),
               const Text('Mã mời của bạn • có hiệu lực 24 giờ'),
               SelectableText(
-                invites.first.code,
+                _createdCode ?? invites.first.code,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.displaySmall,
               ),

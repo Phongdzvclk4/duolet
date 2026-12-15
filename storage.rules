@@ -1,9 +1,30 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Do not enable uploads until couple membership checks are implemented.
-    match /{path=**} {
-      allow read, write: if false;
+    function signed() { return request.auth != null; }
+    function partner(owner, id) {
+      let post = firestore.get(/databases/(default)/documents/posts/$(owner + '_' + id));
+      let couple = firestore.get(/databases/(default)/documents/couples/$(post.data.coupleId));
+      return couple.data.status == 'ACTIVE' && request.auth.uid in couple.data.memberIds;
+    }
+    function activeCouple(cid) {
+      let couple = firestore.get(/databases/(default)/documents/couples/$(cid));
+      return signed() && couple.data.status == 'ACTIVE' && request.auth.uid in couple.data.memberIds;
+    }
+    match /pinboard/{cid}/{fileId} {
+      allow read, delete: if activeCouple(cid);
+      allow create: if activeCouple(cid) &&
+        request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024 &&
+        request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+      allow update: if false;
+    }
+    match /uploads/{uid}/{id}/image.jpg {
+      allow read: if signed() && (uid == request.auth.uid || partner(uid, id));
+      allow create: if signed() && uid == request.auth.uid && id.matches('[A-Za-z0-9_-]{8,100}') &&
+        request.resource.size > 0 && request.resource.size <= 15 * 1024 * 1024 &&
+        request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp'];
+      allow delete: if signed() && uid == request.auth.uid;
+      allow update: if false;
     }
   }
 }

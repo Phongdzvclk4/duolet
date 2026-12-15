@@ -1,78 +1,78 @@
-# Gần nhau — bản thử toàn luồng local
+# annrh — Flutter + Supabase / Firebase
 
-**Phiên bản 0.2.0: thử ghép cặp, chat, ảnh và streak trên một thiết bị.** Chưa nối Firebase project hoặc GitHub remote.
-
-## Chạy ngay
-
-Flutter **3.50.1**, Dart **3.14**, Android Studio có plugin Flutter/Dart và Android emulator.
+Backend online hiện tại dùng **Supabase**. Đã có project thật tại Singapore, database/RLS/private Storage và Edge Function tải media. Trong Android Studio chọn **Supabase online**, hoặc chạy:
 
 ```powershell
-cd D:\CaNhan\couple_app
+flutter run --dart-define-from-file=config/supabase.local.json
+```
+
+Xem [SUPABASE.md](docs/SUPABASE.md) để đăng ký, triển khai và bàn giao. Đăng ký gồm ngày sinh và giới tính, vào app ngay không cần xác nhận email. Local demo và Firebase Emulator bên dưới vẫn giữ riêng. Push nền chưa hoàn tất.
+
+Phiên bản 0.3.0: giao diện theo ảnh tham khảo của người dùng, ba trang vuốt ngang **Camera / Trang chủ / Hồ sơ**. Trang chủ giữ Đăng annrh, PhotoBooth, Không gian ảnh và Kỷ niệm. Bỏ mini-game, quảng cáo/điểm thưởng và các mục cũ khỏi điều hướng.
+
+## Chạy local ngay
+
+Flutter 3.50.1 / Dart 3.14, Android Studio + Flutter/Dart plugin, emulator hoặc điện thoại Android.
+
+```powershell
 flutter pub get
 flutter run --dart-define=DEMO_MODE=true
 ```
 
-Android Studio > Open > chọn thư mục này > chọn **Local demo**, thiết bị, Run. Nếu cấu hình chưa hiện: tạo Flutter Run Configuration, entrypoint `lib/main.dart`, additional arguments `--dart-define=DEMO_MODE=true`. Default cũng là local nên Run thông thường hoạt động.
+Mở thư mục này trong Android Studio, chọn Local demo và Run. **Bắt buộc đăng nhập** trước khi vào app. Tài khoản mẫu: `an@annrh.local`, `binh@annrh.local`, `chi@annrh.local`; cùng mật khẩu thử `Annrh123!`. Hoặc đăng ký tài khoản local mới. Muốn thử vai người kia, đăng xuất ở Hồ sơ rồi đăng nhập tài khoản còn lại.
 
 ## Đã có
 
-- main.dart, app.dart, app_router.dart, firebase_providers.dart dùng Riverpod/GoRouter.
-- Bootstrap loading/error/retry, router giữ instance khi auth đổi, guard auth/couple.
-- Ba hồ sơ local An/Bình/Chi, đổi vai từ góc trên để thử hai phía và ràng buộc 1-1.
-- Tạo/chấp nhận mã mời 24 giờ, ghép/hủy cặp, tách lịch sử từng cặp.
-- Chat và ảnh giữ khi đóng mở app. Camera thật, đổi camera, xem trước, chụp lại và gửi.
-- Streak theo ngày UTC+7: cả hai gửi ảnh/tin nhắn mới tăng; bỏ ngày thiếu tương tác thì reset. Có nút tiến ngày mô phỏng.
-- Form Firebase email/password đăng nhập/đăng ký (cần cấu hình thật).
-- Vòng quay món ăn có animation, thêm/xóa/lưu danh sách trên thiết bị.
-- Truth or Dare 3 cấp độ, bộ thẻ tiệc vui rút/lật thẻ; dữ liệu JSON mẫu.
+- Đăng nhập/đăng ký, sửa tên/ngày sinh và đăng xuất; chế độ local lưu derivation PBKDF2 có salt cho tài khoản tự tạo, không lưu mật khẩu rõ.
+- Camera thật dạng nền đen/khung bo tròn, flash, đổi camera, preview, chụp lại, Đăng annrh.
+- PhotoBooth chụp 4 khung, đếm ngược 3 giây mỗi khung và ghép thành một JPEG dải ảnh.
+- Đăng ảnh độc thân được; ảnh chỉ chia sẻ với cặp tại thời điểm đăng, không chia sẻ ngược ảnh riêng trước đó.
+- Album, lịch theo tháng/ngày, không gian cây ảnh có pan/zoom; mỗi ngày lấy ảnh cuối làm một lá, các ảnh còn lại vẫn xem trong lịch/album.
+- Ghép bằng mã, hủy cặp, hệ thống ghép người lạ tự nguyện. Chat chỉ với kết nối ACTIVE hiện tại.
+- Cảm xúc ảnh, trả lời ảnh vào chat có tham chiếu về bài đăng.
+- Streak: cả hai gửi tin/ảnh cùng ngày UTC+7 mới tăng, đếm một lần/ngày, bỏ ngày thiếu thì reset hiệu lực.
+- Backend Cloud Functions, Firestore/Storage rules và client Firebase đã nối; FCM đăng ký FID, unlink khi logout, trigger tin nhắn. Push thật/iOS còn cần kiểm chứng trên project thật.
 
-Đọc [kịch bản chạy thử](docs/LOCAL_TEST.md) để thử toàn bộ luồng. Đây là mô phỏng nhiều hồ sơ trên cùng máy, không phải đồng bộ hai điện thoại hoặc auth thật. Mood/presence và push chưa triển khai. Cần backend/repository Firebase cho ghép cặp/chat/ảnh/streak; DEMO_MODE=false không tự bật các luồng local này trên cloud.
+## Firebase Emulator — backend thật trên máy
 
-## Code và bàn giao
+Cài Node 22 LTS (máy hiện tại chạy Node 24, Emulator dùng host Node và có cảnh báo khác runtime deploy), Java 25+, Firebase CLI 15.39.0. Script Windows tự chọn JBR có sẵn trong Android Studio.
 
-```text
-lib/main.dart                         # ProviderScope
-lib/app/                              # Bootstrap, router, theme
-lib/core/providers/firebase_providers.dart
-lib/features/auth/                    # Auth repository, login/register
-lib/features/home/                    # Màn chính
-lib/features/local/                   # Session, file store, controller, đồng hồ
-lib/features/pairing/                 # Pair/unpair local, Firebase chưa nối
-lib/features/chat/                    # Chat local
-lib/features/moments/                 # Camera thật, ảnh local, album
-lib/features/streak/                  # Streak theo ngày UTC+7
-lib/features/games/                   # Data, local persistence, UI/animation
-assets/data/                          # JSON game mẫu
-docs/FIREBASE.md                      # Cấu hình Android/iOS
-docs/HANDOFF.md                       # Trạng thái và phân công hai dev
+```powershell
+npm install -g firebase-tools@15.39.0
+npm ci --prefix functions
+.\scripts\firebase-local.ps1
 ```
 
-Package/versions trong pubspec.yaml, lockfile được commit. SDK hiện tại dùng `material_ui` theo [migration chính thức](https://pub.dev/packages/material_ui). Đã thêm camera ^0.12.2, path_provider ^2.1.6 và integration_test (Flutter SDK). Camera chỉ chụp ảnh, không xin quyền micro.
+Giữ terminal server mở. Terminal thứ hai:
 
-## Kiểm tra
+```powershell
+flutter run --dart-define=DEMO_MODE=false --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+Hoặc cấu hình Android Studio **Firebase Emulator**. Đăng ký tài khoản mới trong app; đây là Firebase Auth Emulator, không dùng tài khoản local mẫu. Android emulator dùng host `10.0.2.2`. Điện thoại thật cần đổi `FIREBASE_EMULATOR_HOST` sang IP LAN, cấu hình bind/network thích hợp; script hiện ưu tiên localhost cho emulator Android.
+
+## Firebase online
+
+Đã tạo Google Cloud project `annrh-couple-20261214` dưới tài khoản người dùng. Google trả **403 PERMISSION_DENIED** khi addFirebase; project chưa được kích hoạt Firebase, chưa deploy. Cần chủ tài khoản hoàn tất trong Firebase Console. Chưa bật billing hoặc triển khai dịch vụ tính phí.
+
+Khi project sẵn sàng, xem [FIREBASE.md](docs/FIREBASE.md) và [BACKEND.md](docs/BACKEND.md). Cloud Storage và Functions online yêu cầu Blaze/billing; thao tác này cần chủ tài khoản thực hiện. `firebase_options.dart` vẫn là placeholder cho project thật, còn cấu hình Emulator là demo rõ ràng và chỉ dùng khi flag bật.
+
+## Kiểm tra / bàn giao
 
 ```powershell
 dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze
 flutter test
+.\scripts\firebase-local.ps1 -Mode rules
+.\scripts\firebase-local.ps1 -Mode app
+flutter test integration_test/local_flow_test.dart -d emulator-5554 --dart-define=DEMO_MODE=true
 flutter build apk --debug --dart-define=DEMO_MODE=true
 ```
 
-APK: `build/app/outputs/flutter-apk/app-debug.apk`, dùng debug signing để thử nghiệm. iOS cần Mac/Xcode; chưa được xác nhận trên máy Windows này.
+Backend test chạy trực tiếp với Firestore/Storage Emulator. App test chạy toàn luồng Android + Auth/Functions/Firestore/Storage. Camera test cần CAMERA được cấp và AVD camera hoạt động. Sau integration test, chạy lại flutter run/build entrypoint thường trước khi bàn giao APK.
 
-Kết quả kiểm chứng hiện tại trong [HANDOFF.md](docs/HANDOFF.md). Camera integration test cần emulator/device được cấp quyền camera; xem LOCAL_TEST.md. [Ảnh màn chính](docs/local-home.png).
+- [Kịch bản dùng thử](docs/LOCAL_TEST.md)
+- [Trạng thái bàn giao](docs/HANDOFF.md)
+- [Schema, API, rules, giới hạn](docs/BACKEND.md)
 
-## Firebase và GitHub
-
-Theo [docs/FIREBASE.md](docs/FIREBASE.md) trước khi chạy `flutter run --dart-define=DEMO_MODE=false`. firebase_options.dart là placeholder để CLI thay thế, không có credential giả. Firebase lỗi không tự chuyển về demo. Rules khóa các tính năng chưa xây xong.
-
-Hiện chỉ Git local theo lựa chọn của người dùng. Sau khi tạo repo private **rỗng** trên GitHub:
-
-```powershell
-git remote add origin https://github.com/YOUR_ACCOUNT/couple_app.git
-git push -u origin main
-```
-
-Đăng nhập Git Credential Manager khi được yêu cầu, không dán token vào URL/code. Nếu remote đã có commit, fetch và reconcile trước, không force push. GitHub > Settings > Collaborators > mời username đồng đội. Người tiếp theo clone và đọc [docs/HANDOFF.md](docs/HANDOFF.md).
-
-CI format/analyze/test sẵn trong `.github/workflows/flutter.yml`; bắt đầu chạy khi push repo.
+Git local đã có lịch sử. Đưa lên repo GitHub private rỗng khi có remote: `git remote add origin https://github.com/YOUR_ACCOUNT/annrh.git` rồi `git push -u origin main`. Không force push repo đã có dữ liệu. CI Flutter/backend có sẵn, chưa chạy trên GitHub khi chưa có remote.

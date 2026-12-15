@@ -5,14 +5,30 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../data/photobooth.dart';
+import 'photobooth_result_screen.dart';
 
 import '../../../core/widgets/status_view.dart';
 import '../../local/application/local_session_controller.dart';
-import '../../local/models/local_session.dart';
 import '../../local/presentation/local_scaffold.dart';
 
 class CameraScreen extends ConsumerStatefulWidget {
-  const CameraScreen({super.key});
+  const CameraScreen({
+    super.key,
+    this.embedded = false,
+    this.active = true,
+    this.photobooth = false,
+    this.boothLayout = BoothLayout.strip1x4,
+    this.boothFrameId = 'basic-cream',
+    this.onClose,
+  });
+  final bool embedded, active, photobooth;
+  final BoothLayout boothLayout;
+  final String boothFrameId;
+  final VoidCallback? onClose;
   @override
   ConsumerState<CameraScreen> createState() => _CameraScreenState();
 }
@@ -27,17 +43,27 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   bool _front = false;
   String? _error;
   String? _photo;
-  late final String _actor;
-  late final String _couple;
+  late String _actor;
+  String? _couple;
+  bool _flash = false;
+  int _countdown = 0;
 
   @override
   void initState() {
     super.initState();
     final session = ref.read(localSessionProvider).requireValue;
     _actor = session.selectedId;
-    _couple = session.activeCouple!.id;
+    _couple = session.activeCouple?.id;
     WidgetsBinding.instance.addObserver(this);
     _schedule(_open);
+  }
+
+  @override
+  void didUpdateWidget(covariant CameraScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      _schedule(widget.active ? _open : _close);
+    }
   }
 
   // Serialize camera init/dispose across permission prompts and app lifecycle.
@@ -59,11 +85,20 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   }
 
   Future<void> _open() async {
-    if (!mounted || !_foreground || _photo != null || _camera != null) return;
+    if (!mounted ||
+        !widget.active ||
+        !_foreground ||
+        _photo != null ||
+        _camera != null) {
+      return;
+    }
     setState(() {
       _starting = true;
       _error = null;
     });
+    final session = ref.read(localSessionProvider).requireValue;
+    _actor = session.selectedId;
+    _couple = session.activeCouple?.id;
     final cameras = await availableCameras();
     if (!mounted || !_foreground) return;
     if (cameras.isEmpty) {
@@ -116,12 +151,66 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     _schedule(() async {
       try {
         if (_camera != camera || !_foreground) return;
-        final file = await camera.takePicture();
+        final files = <String>[];
+        late String path;
+        var handedOffToResult = false;
+        final targetCount = widget.photobooth
+            ? widget.boothLayout.photoCount
+            : 1;
+        try {
+          for (var i = 0; i < targetCount; i++) {
+            if (widget.photobooth) {
+              for (var n = 3; n > 0; n--) {
+                if (!mounted || !_foreground || !widget.active) return;
+                setState(() => _countdown = n);
+                await Future<void>.delayed(const Duration(seconds: 1));
+              }
+            }
+            if (!mounted || !_foreground || !widget.active) return;
+            files.add((await camera.takePicture()).path);
+          }
+          path = widget.photobooth
+              ? await compute(
+                  composeBoothWithConfig,
+                  BoothComposeRequest(
+                    paths: files,
+                    layoutIndex: widget.boothLayout.index,
+                    frameId: widget.boothFrameId,
+                  ),
+                )
+              : files.single;
+          if (!mounted) {
+            await _deleteTemp(path);
+            return;
+          }
+          if (widget.photobooth) {
+            handedOffToResult = true;
+            await _close();
+            if (!mounted) return;
+            context.pushReplacement(
+              '/photobooth/result',
+              extra: PhotoBoothResultArgs(
+                composedPath: path,
+                layout: widget.boothLayout,
+                frameId: widget.boothFrameId,
+                sourcePaths: files,
+              ),
+            );
+            return;
+          }
+        } finally {
+          if (widget.photobooth && !handedOffToResult) {
+            for (final tempPath in files) {
+              await _deleteTemp(tempPath);
+            }
+          }
+          if (mounted) setState(() => _countdown = 0);
+        }
         if (!mounted) {
-          await _deleteTemp(file.path);
+          await _deleteTemp(path);
           return;
         }
-        setState(() => _photo = file.path);
+        setState(() => _photo = path);
         await _close();
       } catch (_) {
         if (mounted) {
@@ -143,14 +232,22 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       context,
       () => ref
           .read(localSessionProvider.notifier)
-          .sendImage(photo, _actor, _couple),
+          .publish(photo, _actor, _couple),
     );
     if (!mounted) return;
     setState(() => _busy = false);
     if (success) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Đã gửi khoảnh khắc.')));
-      context.canPop() ? context.pop() : context.go('/moments');
+      if (widget.embedded) {
+        setState(() {
+          _photo = null;
+          _starting = true;
+        });
+        unawaited(_deleteTemp(photo));
+        await context.push('/moments');
+        _schedule(_open);
+      } else {
+        context.canPop() ? context.pop() : context.go('/moments');
+      }
     }
   }
 
@@ -174,109 +271,244 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded && !widget.active) {
+      return const ColoredBox(color: Color(0xFF090909));
+    }
     final camera = _camera;
-    return PopScope(
-      canPop: !_busy,
-      child: Scaffold(
-        appBar: AppBar(title: Text('Khoảnh khắc của ${demoUsers[_actor]}')),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: _photo != null
-                      ? Image.file(
-                          File(_photo!),
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, error, stack) => const Text(
-                            'Không thể đọc ảnh vừa chụp. Hãy chụp lại.',
+    final preview = _photo != null
+        ? Image.file(
+            File(_photo!),
+            fit: BoxFit.cover,
+            errorBuilder: (_, e, s) =>
+                const Center(child: Text('Không thể đọc ảnh. Hãy chụp lại.')),
+          )
+        : _error != null
+        ? StatusView(
+            title: 'Camera chưa sẵn sàng',
+            message: _error,
+            onRetry: () => _schedule(() async {
+              await _close();
+              await _open();
+            }),
+          )
+        : _starting || camera == null || !camera.value.isInitialized
+        ? const Center(child: CircularProgressIndicator())
+        : FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: 600,
+              height: 600 / camera.value.aspectRatio,
+              child: CameraPreview(camera),
+            ),
+          );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Theme(
+        data: ThemeData.dark(useMaterial3: true),
+        child: PopScope(
+          canPop: !_busy,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF090909),
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          tooltip: 'Đóng camera',
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  if (widget.onClose != null) {
+                                    widget.onClose!();
+                                  } else if (context.canPop()) {
+                                    context.pop();
+                                  } else {
+                                    context.go('/');
+                                  }
+                                },
+                          style: IconButton.styleFrom(
+                            backgroundColor: const Color(0xFF282828),
                           ),
-                        )
-                      : _error != null
-                      ? StatusView(
-                          title: 'Camera chưa sẵn sàng',
-                          message: _error,
-                          onRetry: () => _schedule(() async {
-                            await _close();
-                            await _open();
-                          }),
-                        )
-                      : _starting ||
-                            camera == null ||
-                            !camera.value.isInitialized
-                      ? const CircularProgressIndicator()
-                      : AspectRatio(
-                          aspectRatio: camera.value.aspectRatio,
-                          child: CameraPreview(camera),
+                          icon: const Icon(Icons.close),
                         ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Ảnh chỉ được gửi khi bạn bấm Gửi ảnh.',
-                      textAlign: TextAlign.center,
+                        Text(
+                          widget.photobooth ? 'PhotoBooth' : 'annrh',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Bật tắt flash',
+                          onPressed: _busy || _starting
+                              ? null
+                              : () async {
+                                  try {
+                                    await _camera?.setFlashMode(
+                                      _flash ? FlashMode.off : FlashMode.torch,
+                                    );
+                                    if (mounted) {
+                                      setState(() => _flash = !_flash);
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Camera này không hỗ trợ flash.',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          icon: Icon(_flash ? Icons.flash_on : Icons.flash_off),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    if (_busy) const LinearProgressIndicator(),
-                    const SizedBox(height: 12),
-                    if (_photo != null)
-                      Row(
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: AspectRatio(
+                          aspectRatio: widget.photobooth && _photo != null
+                              ? .7
+                              : 1,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(42),
+                            child: ColoredBox(
+                              color: const Color(0xFF1A1919),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  preview,
+                                  if (_countdown > 0)
+                                    Center(
+                                      child: Text(
+                                        '$_countdown',
+                                        style: const TextStyle(
+                                          fontSize: 80,
+                                          fontWeight: FontWeight.bold,
+                                          shadows: [Shadow(blurRadius: 10)],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_busy && _countdown == 0) const LinearProgressIndicator(),
+                  if (_photo == null) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          tooltip: 'Lịch sử ảnh',
+                          onPressed: _busy
+                              ? null
+                              : () => context.push('/moments'),
+                          icon: const Icon(Icons.photo_library_outlined),
+                        ),
+                        Semantics(
+                          label: 'Chụp ảnh',
+                          button: true,
+                          child: IconButton(
+                            tooltip: 'Chụp ảnh',
+                            onPressed: _busy || _starting || _error != null
+                                ? null
+                                : _takePhoto,
+                            icon: Container(
+                              width: 74,
+                              height: 74,
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Đổi camera',
+                          onPressed: _busy || _starting
+                              ? null
+                              : () {
+                                  _front = !_front;
+                                  _schedule(() async {
+                                    await _close();
+                                    await _open();
+                                  });
+                                },
+                          icon: const Icon(Icons.cameraswitch_outlined),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => context.push('/moments'),
+                      icon: const Icon(Icons.history),
+                      label: const Text('Lịch sử'),
+                    ),
+                    if (widget.photobooth)
+                      Text(
+                        '${widget.boothLayout.photoCount} ảnh liên tiếp · 3 giây mỗi ảnh',
+                        style: const TextStyle(color: Colors.white60),
+                      ),
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           OutlinedButton(
                             onPressed: _busy
                                 ? null
                                 : () {
-                                    final previous = _photo!;
+                                    final path = _photo!;
                                     setState(() {
                                       _photo = null;
                                       _starting = true;
                                     });
-                                    unawaited(_deleteTemp(previous));
+                                    unawaited(_deleteTemp(path));
                                     _schedule(_open);
                                   },
                             child: const Text('Chụp lại'),
                           ),
-                          FilledButton.icon(
+                          FilledButton(
                             onPressed: _busy ? null : _send,
-                            icon: const Icon(Icons.send),
-                            label: const Text('Gửi ảnh'),
-                          ),
-                        ],
-                      )
-                    else
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          IconButton(
-                            tooltip: 'Đổi camera',
-                            onPressed: _busy || _starting
-                                ? null
-                                : () {
-                                    _front = !_front;
-                                    _schedule(() async {
-                                      await _close();
-                                      await _open();
-                                    });
-                                  },
-                            icon: const Icon(Icons.cameraswitch),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _busy || _starting || _error != null
-                                ? null
-                                : _takePhoto,
-                            icon: const Icon(Icons.camera_alt),
-                            label: const Text('Chụp ảnh'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFF7D594),
+                              foregroundColor: Colors.black,
+                            ),
+                            child: Text(_busy ? 'Đang đăng…' : 'Đăng annrh'),
                           ),
                         ],
                       ),
-                  ],
-                ),
+                    ),
+                  SizedBox(height: widget.embedded ? 100 : 20),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

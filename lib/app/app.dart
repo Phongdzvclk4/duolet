@@ -2,21 +2,44 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers/firebase_providers.dart';
+import '../core/providers/backend_providers.dart';
 import '../core/widgets/status_view.dart';
 import '../features/local/application/local_session_controller.dart';
+import '../features/relationship/presentation/couple_days.dart';
 import 'app_router.dart';
 import 'app_theme.dart';
+import 'app_keys.dart';
 
 class CoupleApp extends ConsumerWidget {
   const CoupleApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bootstrap = ref.watch(firebaseBootstrapProvider);
+    ref.listen(sessionSyncErrorProvider, (_, error) {
+      if (error == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        appMessengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Chưa cập nhật được dữ liệu. Kiểm tra mạng rồi thử lại.',
+            ),
+            action: SnackBarAction(
+              label: 'Tải lại',
+              onPressed: () =>
+                  ref.read(localSessionProvider.notifier).retrySync(),
+            ),
+          ),
+        );
+      });
+    });
+    final bootstrap = ref.watch(backendBootstrapProvider);
     if (!bootstrap.hasValue || bootstrap.hasError) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: appTheme,
+        locale: const Locale('vi'),
+        supportedLocales: const [Locale('vi')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           body: bootstrap.when(
             loading: () => const StatusView(loading: true),
@@ -24,41 +47,26 @@ class CoupleApp extends ConsumerWidget {
               title: 'Không thể khởi tạo ứng dụng',
               message: demoMode
                   ? 'Hãy thử lại.'
-                  : 'Kiểm tra cấu hình Firebase và kết nối mạng. '
-                        'Xem docs/FIREBASE.md để hoàn tất thiết lập.',
-              onRetry: () => ref.invalidate(firebaseBootstrapProvider),
+                  : 'Kiểm tra cấu hình backend và kết nối mạng. '
+                        'Xem docs/SUPABASE.md để hoàn tất thiết lập.',
+              onRetry: () => ref.invalidate(backendBootstrapProvider),
             ),
             data: (_) => const SizedBox.shrink(),
           ),
         ),
       );
     }
-    if (ref.watch(demoModeProvider)) {
-      final local = ref.watch(localSessionProvider);
-      if (!local.hasValue || local.hasError) {
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: appTheme,
-          home: Scaffold(
-            body: local.when(
-              loading: () => const StatusView(loading: true),
-              error: (_, stack) => StatusView(
-                title: 'Không thể đọc dữ liệu local',
-                message:
-                    'Dữ liệu không bị tự xóa. Kiểm tra bộ nhớ máy và thử lại.',
-                onRetry: () => ref.invalidate(localSessionProvider),
-              ),
-              data: (_) => const SizedBox.shrink(),
-            ),
-          ),
-        );
-      }
-    }
     return MaterialApp.router(
-      title: 'Gần nhau',
+      scaffoldMessengerKey: appMessengerKey,
+      title: 'annrh',
       debugShowCheckedModeBanner: false,
       theme: appTheme,
+      locale: const Locale('vi'),
+      supportedLocales: const [Locale('vi')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(appRouterProvider),
+      builder: (context, child) =>
+          RelationshipCelebrations(child: child ?? const SizedBox.shrink()),
     );
   }
 }

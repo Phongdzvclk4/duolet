@@ -20,7 +20,7 @@ void main() {
       container.read(localSessionProvider.notifier);
   Future<void> pair() async {
     final code = await controller().createInvite();
-    await controller().switchUser('binh');
+    await controller().login('binh@annrh.local', 'Annrh123!');
     await controller().join(code);
   }
 
@@ -34,6 +34,7 @@ void main() {
       ],
     );
     await container.read(localSessionProvider.future);
+    await controller().login('an@annrh.local', 'Annrh123!');
   });
   tearDown(() => container.dispose());
 
@@ -42,16 +43,16 @@ void main() {
     () async {
       var code = await controller().createInvite();
       await expectLater(controller().join(code), throwsA(isA<LocalFailure>()));
-      await controller().switchUser('binh');
+      await controller().login('binh@annrh.local', 'Annrh123!');
       await expectLater(
         controller().join('000000'),
         throwsA(isA<LocalFailure>()),
       );
       await controller().advanceDay();
       await expectLater(controller().join(code), throwsA(isA<LocalFailure>()));
-      await controller().switchUser('an');
+      await controller().login('an@annrh.local', 'Annrh123!');
       code = await controller().createInvite();
-      await controller().switchUser('binh');
+      await controller().login('binh@annrh.local', 'Annrh123!');
       await controller().join(code);
       expect(read().coupleFor('an')?.id, read().coupleFor('binh')?.id);
       expect(read().invites, isEmpty);
@@ -59,10 +60,10 @@ void main() {
         controller().createInvite(),
         throwsA(isA<LocalFailure>()),
       );
-      await controller().switchUser('chi');
+      await controller().login('chi@annrh.local', 'Annrh123!');
       await expectLater(controller().join(code), throwsA(isA<LocalFailure>()));
       final otherCode = await controller().createInvite();
-      await controller().switchUser('an');
+      await controller().login('an@annrh.local', 'Annrh123!');
       await expectLater(
         controller().join(otherCode),
         throwsA(isA<LocalFailure>()),
@@ -77,7 +78,7 @@ void main() {
       await pair();
       await controller().sendText('Bình gửi');
       expect(LocalStreak.calculate(read(), now).count, 0);
-      await controller().switchUser('an');
+      await controller().login('an@annrh.local', 'Annrh123!');
       await controller().sendText('An gửi');
       expect(LocalStreak.calculate(read(), now).count, 1);
       await controller().sendText('Thêm tin không tăng lại');
@@ -86,7 +87,7 @@ void main() {
       expect(LocalStreak.calculate(read(), now).count, 1);
       expect(LocalStreak.calculate(read(), now).todayMembers, isEmpty);
       await controller().sendText('Ngày mới');
-      await controller().switchUser('binh');
+      await controller().login('binh@annrh.local', 'Annrh123!');
       final couple = read().activeCouple!;
       await controller().sendImage('/capture.jpg', 'binh', couple.id);
       expect(LocalStreak.calculate(read(), now).count, 2);
@@ -95,7 +96,7 @@ void main() {
       await controller().advanceDay();
       expect(LocalStreak.calculate(read(), now).count, 0);
       await controller().sendText('Bắt đầu lại');
-      await controller().switchUser('an');
+      await controller().login('an@annrh.local', 'Annrh123!');
       await controller().sendText('Cùng bắt đầu');
       expect(LocalStreak.calculate(read(), now).count, 1);
     },
@@ -115,13 +116,13 @@ void main() {
         throwsA(isA<LocalFailure>()),
       );
       final invite = await controller().createInvite();
-      await controller().switchUser('chi');
+      await controller().login('chi@annrh.local', 'Annrh123!');
       await controller().join(invite);
       expect(read().activeCouple!.id, isNot(old));
       expect(read().visibleEvents, isEmpty);
       expect(read().events, hasLength(1));
       expect(LocalStreak.calculate(read(), now).count, 0);
-      await controller().switchUser('an');
+      await controller().login('an@annrh.local', 'Annrh123!');
       expect(read().visibleEvents, isEmpty);
       expect(read().activeCouple, isNull);
     },
@@ -147,7 +148,7 @@ void main() {
   test('Stale camera actor/couple cannot send into another session', () async {
     await pair();
     final couple = read().activeCouple!;
-    await controller().switchUser('an');
+    await controller().login('an@annrh.local', 'Annrh123!');
     await expectLater(
       controller().sendImage('/photo.jpg', 'binh', couple.id),
       throwsA(isA<LocalFailure>()),

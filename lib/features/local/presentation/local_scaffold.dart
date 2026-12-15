@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,57 @@ import '../../../core/widgets/status_view.dart';
 import '../application/local_session_controller.dart';
 import '../data/local_store.dart';
 import '../models/local_session.dart';
+import '../../../core/providers/firebase_providers.dart';
+import '../../../core/providers/backend_providers.dart';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+String backendError(Object error) {
+  if (error is TimeoutException) {
+    return 'Chưa nhận được kết quả từ máy chủ. Kiểm tra mạng rồi thử lại; nội dung đã nhập vẫn được giữ.';
+  }
+  if (error is LocalFailure) return error.message;
+  if (error is AuthException) {
+    return switch (error.code) {
+      'invalid_credentials' ||
+      'user_not_found' => 'mật khẩu hoặc tài khoản không đúng.',
+      'email_not_confirmed' => 'Hãy xác nhận email trước khi đăng nhập.',
+      'user_already_exists' ||
+      'email_exists' => 'Tài khoản đã tồn tại. Hãy đăng nhập.',
+      'over_email_send_rate_limit' ||
+      'over_request_rate_limit' => 'Bạn thao tác quá nhanh. Hãy thử lại sau.',
+      'weak_password' =>
+        'Mật khẩu quá yếu. Hãy dùng mật khẩu dài và khó đoán hơn.',
+      _ => 'Không thể xác thực. Kiểm tra kết nối và thử lại.',
+    };
+  }
+  if (error is PostgrestException) {
+    return error.code == 'P0001' || error.code == '40001'
+        ? error.message
+        : 'Không thể lưu dữ liệu. Hãy tải lại và thử lại.';
+  }
+  if (error is StorageException) {
+    return 'Không thể tải ảnh/video. Kiểm tra kết nối, loại file và dung lượng.';
+  }
+  if (error is FunctionException) {
+    return error.status == 403
+        ? 'Bạn không còn quyền xem ảnh/video này.'
+        : 'Không thể tải ảnh/video. Hãy thử lại.';
+  }
+  if (error is FirebaseException) {
+    if ([
+      'invalid-credential',
+      'wrong-password',
+      'user-not-found',
+      'invalid-email',
+    ].contains(error.code)) {
+      return 'mật khẩu hoặc tài khoản không đúng.';
+    }
+    return error.message ?? 'Không thể kết nối Firebase. Hãy thử lại.';
+  }
+  return 'Không thể kết nối hoặc xử lý dữ liệu. Hãy thử lại.';
+}
 
 Future<bool> localAction(
   BuildContext context,
@@ -16,15 +69,8 @@ Future<bool> localAction(
     return true;
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error is LocalFailure
-                ? error.message
-                : 'Không thể lưu dữ liệu trên máy. Hãy thử lại.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(backendError(error))));
     }
     return false;
   }
@@ -65,30 +111,11 @@ class LocalScaffold extends ConsumerWidget {
               ),
         actions: [
           if (session != null)
-            PopupMenuButton<String>(
-              tooltip: 'Đổi hồ sơ local',
-              enabled: !session.busy,
-              onSelected: (id) => localAction(
-                context,
-                () => ref.read(localSessionProvider.notifier).switchUser(id),
-              ),
-              itemBuilder: (_) => demoUsers.entries
-                  .map(
-                    (e) => PopupMenuItem(
-                      value: e.key,
-                      child: Text('Dùng hồ sơ ${e.value}'),
-                    ),
-                  )
-                  .toList(),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(demoUsers[session.selectedId]!),
-                    const Icon(Icons.swap_horiz),
-                  ],
-                ),
+            IconButton(
+              tooltip: 'Mở trang chủ',
+              onPressed: () => context.go('/'),
+              icon: CircleAvatar(
+                child: Text(session.me.name.substring(0, 1).toUpperCase()),
               ),
             ),
         ],
@@ -101,7 +128,11 @@ class LocalScaffold extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
-                        'Local • ${localDate(demoTime(now, session.offsetDays))} (UTC+7)'
+                        '${ref.watch(demoModeProvider)
+                            ? 'Local'
+                            : usesSupabase
+                            ? 'Supabase'
+                            : 'Firebase'} • ${localDate(demoTime(now, session.offsetDays))} (UTC+7)'
                         '${session.offsetDays == 0 ? '' : ' • +${session.offsetDays} ngày thử'}',
                         style: Theme.of(context).textTheme.labelMedium,
                       ),

@@ -1,110 +1,23 @@
 import 'package:couple_app/app/app.dart';
 import 'package:couple_app/app/app_router.dart';
-import 'package:couple_app/core/providers/firebase_providers.dart';
-import 'package:couple_app/features/games/data/personal_list_repository.dart';
+import 'package:couple_app/features/local/application/local_session_controller.dart';
+import 'package:couple_app/features/local/data/local_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:couple_app/features/local/data/local_store.dart';
 
 import 'support/memory_local_store.dart';
 
 void main() {
-  testWidgets('Local home opens games and reveals a truth card', (
-    tester,
-  ) async {
-    _usePhoneSize(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          personalFoodProvider.overrideWith(_MemoryFoods.new),
-          localStoreProvider.overrideWithValue(MemoryLocalStore()),
-        ],
-        child: const CoupleApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Bản local • chưa kết nối Firebase'), findsOneWidget);
-    await tester.ensureVisible(find.text('Góc vui chơi'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Góc vui chơi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hôm nay ăn gì?'), findsOneWidget);
-    await tester.tap(find.text('Thật / Thách'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Rút thẻ'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chạm để lật thẻ'), findsOneWidget);
-    await tester.tap(find.text('Chạm để lật thẻ'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chạm để lật thẻ'), findsNothing);
-    expect(find.text('Rút thẻ tiếp theo'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Personal list can be saved empty and renders empty state', (
-    tester,
-  ) async {
-    _usePhoneSize(tester);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          personalFoodProvider.overrideWith(_MemoryFoods.new),
-          localStoreProvider.overrideWithValue(MemoryLocalStore()),
-        ],
-        child: const CoupleApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Góc vui chơi'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Góc vui chơi'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Danh sách của tôi'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Danh sách của tôi'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Xóa Phở'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lưu'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Chưa có món nào. Thêm món để bắt đầu quay.'),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Bootstrap error has retry and can recover', (tester) async {
-    var attempts = 0;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          localStoreProvider.overrideWithValue(MemoryLocalStore()),
-          firebaseBootstrapProvider.overrideWith((ref) async {
-            if (attempts++ == 0) throw StateError('test failure');
-          }),
-        ],
-        child: const CoupleApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Không thể khởi tạo ứng dụng'), findsOneWidget);
-    await tester.tap(find.text('Thử lại'));
-    await tester.pumpAndSettle();
-    expect(find.text('Một chút quan tâm,\nmỗi ngày.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets(
-    'Signed-out Firebase session blocks private routes but permits games',
+    'Login is required; dashboard has only new cards; swipe profile and logout',
     (tester) async {
+      tester.view.physicalSize = const Size(430, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final container = ProviderContainer(
-        overrides: [
-          demoModeProvider.overrideWithValue(false),
-          authStateProvider.overrideWith((ref) => Stream.value(null)),
-          activeCoupleIdProvider.overrideWith((ref) => Stream.value(null)),
-        ],
+        overrides: [localStoreProvider.overrideWithValue(MemoryLocalStore())],
       );
       addTearDown(container.dispose);
       await tester.pumpWidget(
@@ -114,31 +27,155 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final router = container.read(appRouterProvider);
-      expect(router.routeInformationProvider.value.uri.path, '/login');
-      router.go('/chat');
+      expect(
+        container
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        '/login',
+      );
+      container.read(appRouterProvider).go('/space');
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/login');
-      router.go('/games');
+      expect(
+        container
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        '/login',
+      );
+      await tester.enterText(find.byType(TextField).at(0), 'an@annrh.local');
+      await tester.enterText(find.byType(TextField).at(1), 'wrong');
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/games');
+      expect(
+        container.read(localSessionProvider).requireValue.loggedIn,
+        isFalse,
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'Annrh123!');
+      await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng annrh'), findsOneWidget);
+      expect(find.text('PhotoBooth'), findsOneWidget);
+      expect(find.text('Góc vui chơi'), findsNothing);
+      expect(find.text('Kho Mẫu'), findsNothing);
+      await tester.tap(find.byTooltip('Hồ sơ'));
+      await tester.pumpAndSettle();
+      expect(find.text('an@annrh.local'), findsOneWidget);
+      await tester.ensureVisible(find.text('Đăng xuất'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đăng xuất'));
+      await tester.pumpAndSettle();
+      expect(
+        container
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        '/login',
+      );
       expect(tester.takeException(), isNull);
     },
   );
-}
 
-void _usePhoneSize(WidgetTester tester) {
-  tester.view.physicalSize = const Size(430, 932);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
+  testWidgets(
+    'Calendar and tree empty states remain usable; chat has no arbitrary contacts',
+    (tester) async {
+      final store = MemoryLocalStore();
+      final container = ProviderContainer(
+        overrides: [localStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      await container.read(localSessionProvider.future);
+      await container
+          .read(localSessionProvider.notifier)
+          .login('an@annrh.local', 'Annrh123!');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const CoupleApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final router = container.read(appRouterProvider);
+      router.go('/calendar');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/calendar');
+      expect(find.byTooltip('Tháng trước'), findsOneWidget);
+      router.go('/space');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Thêm Ảnh'), findsOneWidget);
+      router.go('/chat');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/conversations');
+      expect(find.text('Ghép bằng mã mời'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-class _MemoryFoods extends PersonalFoodController {
-  @override
-  Future<List<String>> build() async => ['Phở'];
-  @override
-  Future<void> save(List<String> foods) async {
-    state = AsyncData(List.unmodifiable(foods));
-  }
+  testWidgets(
+    'Right swipe/tab shows pair-and-chat when unpaired and live chat when paired',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final store = MemoryLocalStore();
+      final container = ProviderContainer(
+        overrides: [localStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(localSessionProvider.future);
+      await container
+          .read(localSessionProvider.notifier)
+          .login('an@annrh.local', 'Annrh123!');
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const CoupleApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ghép đôi & Chat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ghép đôi và bắt đầu chat'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Về trang chủ'));
+      await tester.pumpAndSettle();
+
+      final code = await container
+          .read(localSessionProvider.notifier)
+          .createInvite();
+      await container.read(localSessionProvider.notifier).logout();
+      await tester.pumpAndSettle();
+      await container
+          .read(localSessionProvider.notifier)
+          .login('binh@annrh.local', 'Annrh123!');
+      await container.read(localSessionProvider.notifier).join(code);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ghép đôi & Chat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Riêng tư với An'), findsOneWidget);
+      expect(find.byTooltip('Gửi tin nhắn'), findsOneWidget);
+      expect(find.textContaining('Bên nhau 1 ngày'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.enterText(find.byType(TextField), 'Tin liên tiếp $i');
+        await tester.tap(find.byTooltip('Gửi tin nhắn'));
+        await tester.pumpAndSettle();
+        expect(find.text('Riêng tư với An'), findsOneWidget);
+        expect(find.text('Tin liên tiếp $i'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -1,1 +1,4 @@
-{"indexes": [], "fieldOverrides": []}
+{"indexes": [
+  {"collectionGroup": "posts", "queryScope": "COLLECTION", "fields": [
+    {"fieldPath": "ownerId", "order": "ASCENDING"}, {"fieldPath": "coupleId", "order": "ASCENDING"}]}
+], "fieldOverrides": []}

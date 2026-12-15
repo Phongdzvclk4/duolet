@@ -58,3 +58,13 @@ ios/Runner/GoogleService-Info.plist
 **/serviceAccount*.json
 .env
 .env.*
+functions/node_modules/
+*-debug.log
+.firebase/
+
+# Supabase local state and private deploy config
+supabase/.temp/
+supabase/.branches/
+supabase/tests/.pg*/
+supabase/tests/node_modules/
+config/*.local.json

@@ -1,77 +1,64 @@
-# Cấu hình Firebase Android/iOS
+# Firebase Android/iOS — annrh 0.3
 
-Hiện **DEMO_MODE=true**, chưa có Firebase project thật. Không có credential giả. `lib/firebase_options.dart` là placeholder, FlutterFire CLI sẽ thay thế toàn bộ file.
+Code backend và client đã có. Đã chạy end-to-end với Firebase Emulator. Google Cloud project **annrh-couple-20261214** đã tạo, nhưng addFirebase đang trả 403 PERMISSION_DENIED. Project online chưa được kích hoạt Firebase, chưa tạo database/bucket, chưa deploy. Chủ tài khoản cần mở Firebase Console, kiểm tra account/quyền và hoàn tất activation/điều khoản. Chưa bật billing.
 
-## Công cụ
+## Local hoặc Emulator
+
+- File demo: `flutter run --dart-define=DEMO_MODE=true`, dùng account local mẫu hoặc đăng ký local.
+- Backend Emulator: `npm ci --prefix functions`, `scripts/firebase-local.ps1`; rồi `flutter run --dart-define=DEMO_MODE=false --dart-define=USE_FIREBASE_EMULATORS=true`.
+- Android emulator host 10.0.2.2, các cổng Auth9099/Firestore8080/Functions5001/Storage9199. Project demo-annrh. Chỉ cấu hình demo dùng placeholder options, không chạm Firebase online.
+- Máy Windows đang có JBR Java25 trong Android Studio; script chọn JBR cho Emulator, không đổi Java toàn máy.
+
+## Kích hoạt project thật
+
+Sau khi account có thể addFirebase:
 
 ```powershell
-npm install -g firebase-tools
-firebase login
+firebase projects:addfirebase annrh-couple-20261214
 dart pub global activate flutterfire_cli
+flutterfire configure --project=annrh-couple-20261214 --platforms=android,ios --android-package-name=com.coupleapp.couple_app --ios-bundle-id=com.coupleapp.coupleApp
 ```
 
-Nếu không tìm thấy `flutterfire`, thêm `%LOCALAPPDATA%\Pub\Cache\bin` vào PATH và mở terminal mới. Tạo/chọn project trong Firebase Console; chọn region và đánh giá chi phí Storage/Functions trước khi bật billing. Bản local chưa triển khai dịch vụ trả phí nào.
+Nếu FlutterFire không trên PATH, thêm `%LOCALAPPDATA%\Pub\Cache\bin` rồi mở terminal mới. CLI thay lib/firebase_options.dart placeholder bằng config thật. Không chép service-account hoặc tokens CLI vào code.
 
-| Nền tảng | Định danh hiện tại |
-| --- | --- |
-| Android applicationId | com.coupleapp.couple_app |
-| iOS bundle ID | com.coupleapp.coupleApp |
-
-Nếu muốn đổi ID, đổi native project trước khi đăng ký Firebase apps.
-
-## Kết nối
-
-Chạy từ thư mục gốc dự án bằng tài khoản có quyền truy cập project:
+Trong Console: bật Authentication Email/Password, tạo Firestore region phù hợp (Functions asia-southeast1), tạo Storage bucket. **Cloud Storage và Functions online yêu cầu Blaze/billing**; chủ tài khoản cần tự chấp thuận và liên kết billing trước. Xem BACKEND.md trước deploy.
 
 ```powershell
-flutterfire configure --project=YOUR_PROJECT_ID --platforms=android,ios --android-package-name=com.coupleapp.couple_app --ios-bundle-id=com.coupleapp.coupleApp
+npm ci --prefix functions
+firebase deploy --project annrh-couple-20261214 --only firestore,storage,functions
 flutter run --dart-define=DEMO_MODE=false
 ```
 
-Kiểm tra thay đổi firebase.json, Gradle và native config; chọn đúng apps khớp định danh. Trên Firebase Console:
+Các lệnh deploy trên là hướng dẫn khi quyền/billing đã sẵn sàng, chưa được thực thi. DEMO_MODE=false không tự fallback sang file local khi backend lỗi. Auth users/ảnh demo không tự migrate lên cloud.
 
-1. Authentication > Sign-in method > bật **Email/Password**. Form login/register và AuthRepository đã có.
-2. Tạo Firestore ở region đã chọn. Starter chỉ cho user đọc profile của mình, chưa có client tạo/sửa profile. Profile thiếu = độc thân, không phải lỗi đăng nhập.
-3. Storage chỉ cần khi triển khai ảnh. Rules hiện chặn mọi truy cập.
-4. Functions mặc định `asia-southeast1`; backend sau này phải cùng region, hoặc truyền `--dart-define=FUNCTIONS_REGION=...`.
+## Android
 
-Đăng ký thành công sẽ vào màn chính Firebase. Luồng ghép cặp/chat/ảnh/streak hiện chạy local qua LocalSessionController; cần backend/repository Firebase riêng. Không port đồng hồ mô phỏng hoặc quyền đổi hồ sơ local vào production.
+- Application ID com.coupleapp.couple_app; minSdk24; app name annrh.
+- Android Studio mở thư mục gốc có pubspec.yaml. Các run configs Local demo, Firebase Emulator và Firebase (configure first).
+- CAMERA và INTERNET đã khai báo; gallery dùng Android Photo Picker, không xin quyền đọc toàn bộ storage. debug manifest cho phép HTTP để tới Emulator, release không có override này.
+- Kiểm tra google-services.json khớp ID, Gradle do FlutterFire cấu hình. Email/password không cần SHA. Thêm SHA khi làm Google Sign-In/phone auth.
+- Native camera đã test trên Android emulator; cần test thêm máy thật, camera trước/sau, flash unsupported và từ chối quyền.
+- Notifications: Hồ sơ > Bật thông báo. Firebase Messaging17 dùng register/onRegistered (FID), Admin14 sendEachForMulticast với fids. Thiết bị lưu riêng dưới user, unlink trước logout. Foreground hiển thị SnackBar, tap đi qua conversation guard. Push online chưa được xác nhận.
 
-## Android Studio
+## iOS — cần Mac, Xcode và iPhone thật
 
-- Mở thư mục gốc có pubspec.yaml, cài plugin Flutter/Dart. Chọn cấu hình **Firebase (configure first)** sau khi hoàn tất CLI.
-- minSdk **24**; quyền Internet đã thêm vào main manifest cho cả release.
-- Xác nhận `android/app/google-services.json` khớp applicationId và native Gradle đã được FlutterFire cấu hình. Nếu phải thêm Google Services plugin thủ công, dùng hướng dẫn FlutterFire hiện tại.
-- Emulator có Google Play hoặc điện thoại có Play Services. Email/password không cần SHA fingerprint; thêm SHA debug/release khi triển khai Google Sign-In/phone auth.
-- Khi làm push: xin quyền Android 13+ có chủ đích bằng FirebaseMessaging.requestPermission, tạo icon/channel và xử lý tap/deep link.
-- Camera đã triển khai local, enableAudio=false, có quyền CAMERA và xử lý từ chối/lifecycle. Firebase upload/metadata chưa nối.
+Bundle ID com.coupleapp.coupleApp, deployment target15.0. Windows chưa build/test iOS.
 
-## iOS — cần Mac + Xcode
+1. Cài Flutter cùng phiên bản và dependency native theo flutter doctor. Chạy lại FlutterFire nếu phần iOS chưa sinh đầy đủ.
+2. Mở ios/Runner.xcworkspace, chọn Team ở Signing & Capabilities, xác nhận bundle ID và GoogleService-Info.plist thuộc Runner.
+3. Camera và PhotoLibrary usage descriptions đã có. enableAudio=false, không ghi âm/video.
+4. FCM: bật Push Notifications, Background Modes > Background fetch/Remote notifications. Upload APNs .p8, Key ID và Team ID vào Firebase Cloud Messaging. Giữ .p8 ngoài Git.
+5. Đợi APNs token sẵn sàng trước đăng ký FCM. Background handler top-level đã có; cần test foreground/background/killed state, initial notification và token lifecycle trên project thật.
+6. Simulator không camera có thể báo chưa sẵn sàng; HEIC/picker cần iPhone thật. Emulator backend trên iOS dùng FIREBASE_EMULATOR_HOST=127.0.0.1 và cấu hình local-network/ATS phù hợp Debug, không mở exception chung cho Release.
 
-Windows không build hoặc kiểm chứng iOS được. Source iOS sẵn, deployment target hiện **15.0**.
+## Backend security và streak
 
-1. Cài Flutter cùng phiên bản, Xcode và dependency native theo `flutter doctor`. Chạy lại FlutterFire trên Mac nếu cấu hình iOS chưa sinh đầy đủ.
-2. Mở `ios/Runner.xcworkspace`, chọn Team ở Signing & Capabilities, kiểm tra bundle ID.
-3. Kiểm tra `GoogleService-Info.plist` trong Runner và target membership.
-4. FCM: bật **Push Notifications** và **Background Modes > Background fetch / Remote notifications**.
-5. Firebase Console > Project Settings > Cloud Messaging: upload APNs `.p8`, Key ID và Apple Team ID. Không commit `.p8`.
-6. Khi làm NotificationService: xin quyền đúng thời điểm; đợi APNs token sẵn sàng trước API FCM cần token; lưu token theo thiết bị, refresh và bỏ liên kết khi sign out.
-7. Background handler phải top-level, có `@pragma('vm:entry-point')`, khởi tạo Firebase trong handler. Starter chưa đăng ký handler vì chưa có luồng push.
-8. Test push trên iPhone thật. Chọn một cách hiện foreground notification để tránh trùng.
-
-## Backend, transaction và múi giờ
-
-- Pair/unpair qua callable Function xác thực UID. Trong cùng transaction kiểm tra hai activeCoupleId, invite chưa dùng/chưa hết hạn; cập nhật couple + cả hai user + invite nguyên tử. Không query ACTIVE rồi ghi rời rạc. Client không tự ghi membership.
-- Streak đề xuất tính gửi ảnh/tin nhắn, chưa tính mood/mở app. Backend dùng giờ server theo ngày lịch `Asia/Ho_Chi_Minh`, không phải cửa sổ 24 giờ. Cả hai tương tác mới tăng một lần/ngày. Sau ngày thiếu tương tác, streak hiệu lực bằng 0; tính lại khi đọc/ghi, không dựa vào timer client.
-- Callable/trigger có thể retry; dùng event ID và daily document để idempotent. Transaction tránh hai event cùng tăng streak.
-- Router chỉ là UX. Rules mới bảo vệ ảnh/chat: membership, trạng thái ACTIVE, schema và ownership. FCM token phải riêng tư. Starter rules chưa cho truy cập feature mới; viết emulator rule tests trước khi mở quyền/deploy.
-- Gửi FCM từ Admin SDK trong backend, không đặt server key/service account trong Flutter.
-
-firebase.json có port Emulator Suite nhưng app **chưa nối emulator**. Cần thêm môi trường riêng gọi useAuthEmulator/useFirestoreEmulator/useStorageEmulator/useFunctionsEmulator trước SDK; Android emulator truy cập host qua `10.0.2.2`. Bản demo local không phải Firebase Emulator Suite.
+Pair/unpair dùng transaction cập nhật hai user/couple. Chat/reactions/posts viết qua callable xác thực actor; Firestore/Storage rules kiểm tra member cặp ACTIVE. Streak dùng ngày server Asia/Ho_Chi_Minh, daily set + transaction, không lấy giờ/count từ client. Read history/quyền partner thu hồi sau unpair. RequestId giúp chống đếm/gửi trùng khi retry. Contracts, test command và giới hạn production trong BACKEND.md.
 
 Nguồn chính thức:
 
 - https://firebase.google.com/docs/flutter/setup
+- https://firebase.google.com/docs/functions/get-started
+- https://firebase.google.com/docs/rules/unit-tests
 - https://firebase.google.com/docs/cloud-messaging/flutter/get-started
-- https://firebase.google.com/docs/firestore/manage-data/transactions
-- https://firebase.google.com/docs/firestore/solutions/presence
+- https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024
