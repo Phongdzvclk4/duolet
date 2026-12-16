@@ -7,6 +7,7 @@ import '../../local/application/local_session_controller.dart';
 import '../../local/models/local_session.dart';
 import '../../local/presentation/local_scaffold.dart';
 import '../../moments/presentation/camera_screen.dart';
+import '../../moments/presentation/partner_moment_feed.dart';
 import 'moment_poster.dart';
 import '../../../core/providers/firebase_providers.dart';
 import '../../../core/services/notification_service.dart';
@@ -45,7 +46,7 @@ class _AnnrhShellState extends ConsumerState<AnnrhShell> {
     }
     final inActiveChat = _page == 2 && s.activeCouple != null;
     return Scaffold(
-      resizeToAvoidBottomInset: inActiveChat,
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
           Container(decoration: const BoxDecoration(gradient: annrhGradient)),
@@ -62,7 +63,7 @@ class _AnnrhShellState extends ConsumerState<AnnrhShell> {
               _PartnerChatPage(session: s, back: () => _go(1)),
             ],
           ),
-          if (!inActiveChat)
+          if (!inActiveChat && MediaQuery.viewInsetsOf(context).bottom == 0)
             Positioned(
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               left: 0,
@@ -153,102 +154,124 @@ class _Dashboard extends ConsumerWidget {
         .toList();
     return SafeArea(
       top: false,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 132),
-        children: [
-          MomentPoster(photos: photos),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
-            child: Row(
+      child: CustomScrollView(
+        key: const ValueKey('home-scroll'),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                MomentPoster(photos: photos),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+                  child: Row(
                     children: [
-                      Text(
-                        '${['THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY', 'CHỦ NHẬT'][now.weekday - 1]}, ${now.day} THÁNG ${now.month}',
-                        style: const TextStyle(
-                          color: Color(0xFF82777F),
-                          letterSpacing: 1.5,
-                          fontSize: 11,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${['THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY', 'CHỦ NHẬT'][now.weekday - 1]}, ${now.day} THÁNG ${now.month}',
+                              style: const TextStyle(
+                                color: Color(0xFF82777F),
+                                letterSpacing: 1.5,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Xin chào, ${session.me.name}',
+                              style: const TextStyle(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Xin chào, ${session.me.name}',
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w800,
+                      IconButton(
+                        onPressed: () => context.push('/profile'),
+                        tooltip: 'Hồ sơ',
+                        icon: CircleAvatar(
+                          backgroundColor: const Color(0xFFF4E8D1),
+                          child: Text(
+                            session.me.name.substring(0, 1).toUpperCase(),
+                            style: const TextStyle(color: Color(0xFFBB7729)),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: () => context.push('/profile'),
-                  tooltip: 'Hồ sơ',
-                  icon: CircleAvatar(
-                    backgroundColor: const Color(0xFFF4E8D1),
-                    child: Text(
-                      session.me.name.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(color: Color(0xFFBB7729)),
-                    ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.0,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _FeatureCard(
+                        'Đăng ảnh',
+                        'Gửi một khoảnh khắc hôm nay.',
+                        Icons.send_outlined,
+                        camera,
+                      ),
+                      _FeatureCard(
+                        'PhotoBooth',
+                        'Bốn khung hình, một câu chuyện.',
+                        Icons.photo_library_outlined,
+                        () => context.push('/photobooth'),
+                      ),
+                      _FeatureCard(
+                        'Không gian ảnh',
+                        'Gom từng ngày thành cây kỷ niệm.',
+                        Icons.park_outlined,
+                        () => context.push('/space'),
+                      ),
+                      _FeatureCard(
+                        'Hôm nay ăn gì',
+                        'Chọn món đi date cùng nhau.',
+                        Icons.restaurant_menu_outlined,
+                        () => context.push('/games/food'),
+                      ),
+                      _FeatureCard(
+                        'Trò chơi',
+                        'Phá tàu, Caro & minigame cặp đôi.',
+                        Icons.casino_outlined,
+                        () => context.push('/games'),
+                      ),
+                      _FeatureCard(
+                        'Trò chuyện',
+                        session.activeCouple == null
+                            ? 'Ghép đôi và bắt đầu chat.'
+                            : 'Nhắn với ${session.nameOf(session.activeCouple!.partnerOf(session.selectedId))}.',
+                        Icons.chat_bubble_outline,
+                        chat,
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.0,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                _FeatureCard(
-                  'Đăng ảnh',
-                  'Gửi một khoảnh khắc hôm nay.',
-                  Icons.send_outlined,
-                  camera,
-                ),
-                _FeatureCard(
-                  'PhotoBooth',
-                  'Bốn khung hình, một câu chuyện.',
-                  Icons.photo_library_outlined,
-                  () => context.push('/photobooth'),
-                ),
-                _FeatureCard(
-                  'Không gian ảnh',
-                  'Gom từng ngày thành cây kỷ niệm.',
-                  Icons.park_outlined,
-                  () => context.push('/space'),
-                ),
-                _FeatureCard(
+          const PartnerMomentFeedSliver(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: SizedBox(
+                height: 160,
+                child: _FeatureCard(
                   'Kỷ niệm',
                   'Ngày nào mình đã đăng gì?',
                   Icons.calendar_month_outlined,
                   () => context.push('/calendar'),
                 ),
-                _FeatureCard(
-                  'Trò chơi',
-                  'Phá tàu, Caro & minigame cặp đôi.',
-                  Icons.casino_outlined,
-                  () => context.push('/games'),
-                ),
-                _FeatureCard(
-                  'Trò chuyện',
-                  session.activeCouple == null
-                      ? 'Ghép đôi và bắt đầu chat.'
-                      : 'Nhắn với ${session.nameOf(session.activeCouple!.partnerOf(session.selectedId))}.',
-                  Icons.chat_bubble_outline,
-                  chat,
-                ),
-              ],
+              ),
             ),
           ),
+          const SliverToBoxAdapter(child: SizedBox(height: 132)),
         ],
       ),
     );

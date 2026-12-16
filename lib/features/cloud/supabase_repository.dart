@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/providers/backend_providers.dart';
+import '../../core/services/platform_media.dart';
 import '../local/data/local_store.dart';
 import '../local/models/local_session.dart';
 import '../moments/data/upload_image.dart';
@@ -81,7 +81,7 @@ class SupabaseRepository extends CloudRepository {
   }
 
   static ({String type, String mime, String extension}) media(String path) {
-    final ext = path.toLowerCase().split('.').last;
+    final ext = mediaExtension(path);
     return switch (ext) {
       'mp4' => (type: 'video', mime: 'video/mp4', extension: 'mp4'),
       'mov' => (type: 'video', mime: 'video/quicktime', extension: 'mov'),
@@ -98,9 +98,8 @@ class SupabaseRepository extends CloudRepository {
     final uid = client.auth.currentUser?.id;
     if (uid == null) throw const LocalFailure('Bạn cần đăng nhập.');
     final kind = media(path);
-    final file = File(path);
     final limit = (kind.type == 'video' ? 50 : 15) * 1024 * 1024;
-    if (await file.length() > limit) {
+    if (await mediaLength(path) > limit) {
       throw LocalFailure(
         kind.type == 'video' ? 'Video lớn hơn 50 MB.' : 'Ảnh lớn hơn 15 MB.',
       );
@@ -113,19 +112,14 @@ class SupabaseRepository extends CloudRepository {
         cacheControl: '0',
       );
       final storage = client.storage.from(bucket);
-      final operation = kind.type == 'image'
-          ? storage.uploadBinary(
-              object,
-              await compute(prepareUploadImage, path),
-              fileOptions: options,
-              retryAttempts: 0,
-            )
-          : storage.upload(
-              object,
-              file,
-              fileOptions: options,
-              retryAttempts: 0,
-            );
+      final operation = storage.uploadBinary(
+        object,
+        kind.type == 'image'
+            ? await compute(prepareUploadImage, path)
+            : await readMediaBytes(path),
+        fileOptions: options,
+        retryAttempts: 0,
+      );
       await operation.timeout(
         Duration(seconds: kind.type == 'video' ? 90 : 30),
       );
@@ -145,12 +139,16 @@ class SupabaseRepository extends CloudRepository {
     String path,
     String actor,
     String? coupleId,
-    String caption,
-  ) async {
+    String caption, {
+    PostLocation? location,
+  }) async {
     if (client.auth.currentUser?.id != actor) {
       throw const LocalFailure('Tài khoản đã thay đổi.');
     }
-    final key = '$actor|$path|$coupleId|$caption';
+    if (location != null && !location.isValid) {
+      throw const LocalFailure('Vị trí không hợp lệ.');
+    }
+    final key = '$actor|$path|$coupleId|$caption|${location?.toJson()}';
     final request = _pending.putIfAbsent(key, id);
     final kind = media(path);
     final object = '$actor/$request.${kind.extension}';
@@ -166,6 +164,7 @@ class SupabaseRepository extends CloudRepository {
             'p_path': object,
             'p_expected_couple': coupleId,
             'p_caption': caption,
+            'p_location': location?.toJson(),
             'p_media_type': kind.type,
           },
         )

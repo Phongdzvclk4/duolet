@@ -1,5 +1,7 @@
 # duolet — Flutter + Supabase / Firebase
 
+Bản web dùng thử: [Mở duolet](https://phongdzvclk4.github.io/duolet/) · [Mã QR và hướng dẫn nhóm thử](docs/WEB_TRIAL.md).
+
 Backend online hiện tại dùng **Supabase**. Đã có project thật tại Singapore, database/RLS/private Storage và Edge Function tải media. Trong Android Studio chọn **Supabase online**, hoặc chạy:
 
 ```powershell

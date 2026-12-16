@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:couple_app/core/providers/backend_providers.dart';
 import 'package:couple_app/core/providers/firebase_providers.dart';
 import 'package:couple_app/features/local/application/local_session_controller.dart';
+import 'package:couple_app/features/local/models/local_session.dart';
 import 'package:couple_app/features/moments/presentation/local_photo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +72,18 @@ void main() {
         await file.writeAsBytes(image.encodeJpg(source, quality: 95));
         final s = c.read(localSessionProvider).requireValue;
         final uploadTimer = Stopwatch()..start();
-        await api.publish(file.path, s.selectedId, s.activeCouple!.id);
+        const place = PostLocation(
+          latitude: 16.0544,
+          longitude: 108.2022,
+          label: 'Hẹn hò Đà Nẵng',
+        );
+        await api.publish(
+          file.path,
+          s.selectedId,
+          s.activeCouple!.id,
+          caption: 'Một ngày có nhau',
+          location: place,
+        );
         uploadTimer.stop();
         await eventually(
           () =>
@@ -79,6 +91,13 @@ void main() {
               true,
         );
         final post = c.read(localSessionProvider).requireValue.posts.last;
+        expect(post.caption, 'Một ngày có nhau');
+        expect(post.location?.toJson(), place.toJson());
+        final partnerSession = await partner.rpc('annrh_session') as Map;
+        expect(
+          (partnerSession['posts'] as List).last['location'],
+          place.toJson(),
+        );
         final downloadTimer = Stopwatch()..start();
         final bytes = await partner.functions.invoke(
           'media-download',

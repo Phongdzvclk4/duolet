@@ -1,5 +1,7 @@
 import 'dart:async';
-import 'dart:io';
+
+import '../../../core/services/platform_media.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -114,8 +116,8 @@ class LocalPhoto extends ConsumerWidget {
               height: 120,
               child: Center(child: Text('Không thể đọc ảnh.')),
             ),
-            data: (path) => Image.file(
-              File(path),
+            data: (path) => mediaImage(
+              path,
               fit: fit,
               width: double.infinity,
               height: height,

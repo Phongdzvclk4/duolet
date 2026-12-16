@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/services/platform_media.dart';
+
 import '../../local/application/local_session_controller.dart';
 import '../../local/presentation/local_scaffold.dart';
 import '../../local/models/local_session.dart';
@@ -24,7 +26,11 @@ Future<void> importPhoto(BuildContext context, WidgetRef ref) async {
     if (photo != null) {
       await ref
           .read(localSessionProvider.notifier)
-          .publish(photo.path, session.selectedId, session.activeCouple?.id);
+          .publish(
+            await stagePickedMedia(photo),
+            session.selectedId,
+            session.activeCouple?.id,
+          );
     }
   });
 }
@@ -36,7 +42,11 @@ Future<void> importVideo(BuildContext context, WidgetRef ref) async {
     if (video != null) {
       await ref
           .read(localSessionProvider.notifier)
-          .publish(video.path, session.selectedId, session.activeCouple?.id);
+          .publish(
+            await stagePickedMedia(video),
+            session.selectedId,
+            session.activeCouple?.id,
+          );
     }
   });
 }

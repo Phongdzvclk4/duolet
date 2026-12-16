@@ -35,12 +35,25 @@ void main() {
         isEmpty,
       ); // Earlier private post isn't shared retroactively.
       final cid = session().activeCouple!.id;
-      await api.publish('/story.jpg', 'binh', cid);
+      const place = PostLocation(
+        latitude: 21.0285,
+        longitude: 105.8542,
+        label: 'Hà Nội',
+      );
+      await api.publish(
+        '/story.jpg',
+        'binh',
+        cid,
+        caption: 'Buổi hẹn đầu',
+        location: place,
+      );
       final id = session().posts.last.id;
       await api.login('an@annrh.local', 'Annrh123!');
       await api.react(id, '❤️');
       await api.reply(id, 'Thương!');
       expect(session().posts.last.reactions['an'], '❤️');
+      expect(session().posts.last.caption, 'Buổi hẹn đầu');
+      expect(session().posts.last.location?.toJson(), place.toJson());
       expect(session().visibleEvents.last.replyToPost, id);
       await api.react(id, '❤️');
       expect(session().posts.last.reactions, isEmpty);

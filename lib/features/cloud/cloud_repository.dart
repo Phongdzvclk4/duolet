@@ -55,8 +55,9 @@ class CloudRepository {
     String path,
     String actor,
     String? coupleId,
-    String caption,
-  ) async {
+    String caption, {
+    PostLocation? location,
+  }) async {
     final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
     if (uid != actor) throw const LocalFailure('Tài khoản đã thay đổi.');
     final file = File(path);
@@ -77,6 +78,7 @@ class CloudRepository {
     await call('publishPost', {
       'requestId': requestId,
       'caption': caption,
+      'location': location?.toJson(),
       'expectedCoupleId': coupleId,
     });
     _requests.remove(key);
@@ -115,6 +117,7 @@ class CloudRepository {
         created: (p['createdAt'] as Timestamp).toDate(),
         coupleId: p['coupleId'] as String?,
         caption: p['caption'] as String? ?? '',
+        location: PostLocation.fromJson(p['location']),
         reactions: (p['reactions'] as Map? ?? {}).cast<String, String>(),
       );
     }

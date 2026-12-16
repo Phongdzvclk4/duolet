@@ -1,4 +1,4 @@
-import 'dart:io';
+import '../../../core/services/platform_media.dart';
 
 import 'package:image/image.dart' as img;
 
@@ -279,7 +279,7 @@ String composeBoothWithConfig(BoothComposeRequest request) {
 
   final decodedTiles = <img.Image>[];
   for (final path in paths) {
-    final decoded = img.decodeImage(File(path).readAsBytesSync());
+    final decoded = img.decodeImage(readMediaBytesSync(path));
     if (decoded == null) throw const FormatException('Không thể ghép ảnh.');
     final oriented = img.bakeOrientation(decoded);
     final cropped = img.copyResizeCropSquare(oriented, size: tileW);
@@ -308,9 +308,8 @@ String composeBoothWithConfig(BoothComposeRequest request) {
     color: _rgb(frame.textHex),
   );
 
-  final file = File(
-    '${File(paths.first).parent.path}/booth_${DateTime.now().microsecondsSinceEpoch}.jpg',
+  return writeTempMediaSync(
+    img.encodeJpg(canvas, quality: 90),
+    source: paths.first,
   );
-  file.writeAsBytesSync(img.encodeJpg(canvas, quality: 90), flush: true);
-  return file.path;
 }

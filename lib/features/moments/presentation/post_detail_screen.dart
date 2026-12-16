@@ -7,6 +7,7 @@ import '../../local/presentation/local_scaffold.dart';
 import '../../local/models/local_session.dart';
 import 'local_photo.dart';
 import 'media_player.dart';
+import 'location_picker.dart';
 
 class PostDetailScreen extends ConsumerStatefulWidget {
   const PostDetailScreen({super.key, required this.id});
@@ -74,6 +75,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(p.caption, textAlign: TextAlign.center),
             ),
+          if (p.location != null)
+            Center(child: MomentLocationChip(location: p.location!)),
           const SizedBox(height: 16),
           if (p.reactions.isNotEmpty)
             Wrap(

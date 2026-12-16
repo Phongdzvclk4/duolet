@@ -46,6 +46,44 @@ final seedProfiles = demoUsers.entries
     )
     .toList();
 
+class PostLocation {
+  const PostLocation({
+    required this.latitude,
+    required this.longitude,
+    required this.label,
+  });
+  final double latitude, longitude;
+  final String label;
+  bool get isValid =>
+      latitude.isFinite &&
+      longitude.isFinite &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180 &&
+      label.trim().isNotEmpty &&
+      label.length <= 120;
+  Map<String, dynamic> toJson() => {
+    'latitude': latitude,
+    'longitude': longitude,
+    'label': label,
+  };
+  static PostLocation? fromJson(dynamic value) {
+    if (value is! Map ||
+        value['latitude'] is! num ||
+        value['longitude'] is! num ||
+        value['label'] is! String) {
+      return null;
+    }
+    final location = PostLocation(
+      latitude: (value['latitude'] as num).toDouble(),
+      longitude: (value['longitude'] as num).toDouble(),
+      label: value['label'] as String,
+    );
+    return location.isValid ? location : null;
+  }
+}
+
 class LocalPost {
   LocalPost({
     required this.id,
@@ -54,12 +92,14 @@ class LocalPost {
     required this.created,
     this.coupleId,
     this.caption = '',
+    this.location,
     this.mediaType = 'image',
     Map<String, String> reactions = const {},
   }) : reactions = Map.unmodifiable(reactions);
   final String id, owner, filename, caption, mediaType;
   final DateTime created;
   final String? coupleId;
+  final PostLocation? location;
   final Map<String, String> reactions;
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -68,6 +108,7 @@ class LocalPost {
     'created': created.toIso8601String(),
     'coupleId': coupleId,
     'caption': caption,
+    'location': location?.toJson(),
     'mediaType': mediaType,
     'reactions': reactions,
   };
@@ -78,6 +119,7 @@ class LocalPost {
     created: DateTime.parse(j['created'] as String),
     coupleId: j['coupleId'] as String?,
     caption: j['caption'] as String? ?? '',
+    location: PostLocation.fromJson(j['location']),
     mediaType: j['mediaType'] as String? ?? 'image',
     reactions: (j['reactions'] as Map? ?? {}).cast<String, String>(),
   );

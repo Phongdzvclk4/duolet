@@ -77,9 +77,15 @@ try {
   console.log('PASS idempotent chat / streak once per day / RLS write protection');
   const pid=randomUUID(),path=`${a.id}/${pid}.jpg`;
   await admin.query("insert into storage.objects(bucket_id,name,metadata) values('annrh-media',$1,$2)",[path,JSON.stringify({mimetype:'image/jpeg',size:1024})]);
-  await a.rpc('annrh_publish_post',[pid,path,cid,'Kỷ niệm','image']);
+  const location={latitude:21.0285,longitude:105.8542,label:'Hà Nội'};
+  for (const invalid of [{...location,latitude:91},{...location,longitude:'bad'},{...location,label:''},[]]) {
+    await assert.rejects(a.rpc('annrh_publish_post',[pid,path,cid,'Kỷ niệm','image',invalid]));
+  }
+  await assert.rejects(a.rpc('annrh_publish_post_base',[pid,path,cid,'Kỷ niệm','image']));
+  await a.rpc('annrh_publish_post',[pid,path,cid,'Kỷ niệm','image',location]);
   await a.rpc('annrh_publish_post',[pid,path,cid,'Kỷ niệm','image']);
   assert.equal((await partner.rpc('annrh_session')).posts.length,1);
+  assert.deepEqual((await partner.rpc('annrh_session')).posts[0].location,location);
   assert.equal((await partner.c.query('select * from storage.objects where name=$1',[path])).rowCount,0);
   assert.equal(await partner.rpc('annrh_media_access',[path]),true);
   assert.equal((await outsider.c.query('select * from storage.objects where name=$1',[path])).rowCount,0);

@@ -16,6 +16,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test
+      - run: flutter build web --release --base-href /duolet/ --dart-define=DEMO_MODE=false --dart-define=BACKEND=supabase --dart-define=SUPABASE_URL=https://example.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=ci-build-only
   backend:
     runs-on: ubuntu-latest
     steps:

@@ -215,9 +215,10 @@ class LocalSessionController extends AsyncNotifier<LocalSession> {
     String actor,
     String? cid, {
     String caption = '',
+    PostLocation? location,
   }) => _cloud
-      ? _api.publish(path, actor, cid, caption)
-      : _localPublish(path, actor, cid, caption: caption);
+      ? _api.publish(path, actor, cid, caption, location: location)
+      : _localPublish(path, actor, cid, caption: caption, location: location);
   Future<String> createInvite() async => _cloud
       ? (await _api.call('createInvite'))['code'] as String
       : _localCreateInvite();
@@ -410,6 +411,7 @@ class LocalSessionController extends AsyncNotifier<LocalSession> {
                     created: p.created,
                     coupleId: p.coupleId,
                     caption: p.caption,
+                    location: p.location,
                     reactions: reactions,
                   )
                 : a,
@@ -451,7 +453,11 @@ class LocalSessionController extends AsyncNotifier<LocalSession> {
     String actor,
     String? cid, {
     String caption = '',
+    PostLocation? location,
   }) async {
+    if (location != null && !location.isValid) {
+      throw const LocalFailure('Vị trí không hợp lệ.');
+    }
     String? filename;
     try {
       await _change((s) async {
@@ -469,6 +475,7 @@ class LocalSessionController extends AsyncNotifier<LocalSession> {
               filename: filename!,
               created: _now(s),
               coupleId: cid,
+              location: location,
               caption: caption.trim().substring(
                 0,
                 min(500, caption.trim().length),

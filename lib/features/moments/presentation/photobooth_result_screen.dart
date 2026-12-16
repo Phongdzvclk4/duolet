@@ -1,9 +1,12 @@
-import 'dart:io';
+import '../../../core/services/platform_media.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../local/models/local_session.dart';
+import 'moment_draft_fields.dart';
 
 import '../../../core/services/photo_export_service.dart';
 import '../../local/application/local_session_controller.dart';
@@ -40,6 +43,13 @@ class _PhotoBoothResultScreenState
   late String _frameId;
   bool _busy = false;
   bool _published = false;
+  final _caption = TextEditingController();
+  PostLocation? _location;
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -87,7 +97,13 @@ class _PhotoBoothResultScreenState
       context,
       () => ref
           .read(localSessionProvider.notifier)
-          .publish(_photoPath, session.selectedId, session.activeCouple?.id),
+          .publish(
+            _photoPath,
+            session.selectedId,
+            session.activeCouple?.id,
+            caption: _caption.text.trim(),
+            location: _location,
+          ),
     );
     if (!mounted) return;
     setState(() {
@@ -162,8 +178,8 @@ class _PhotoBoothResultScreenState
                     constraints: const BoxConstraints(maxHeight: 460),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
-                      child: Image.file(
-                        File(_photoPath),
+                      child: mediaImage(
+                        _photoPath,
                         fit: BoxFit.contain,
                         errorBuilder: (_, e, s) => const Padding(
                           padding: EdgeInsets.all(24),
@@ -226,6 +242,12 @@ class _PhotoBoothResultScreenState
                   ],
                 ),
                 const SizedBox(height: 10),
+                MomentDraftFields(
+                  caption: _caption,
+                  location: _location,
+                  busy: _busy || _published,
+                  onLocation: (value) => setState(() => _location = value),
+                ),
                 FilledButton.icon(
                   onPressed: _busy || _published ? null : _publish,
                   icon: Icon(

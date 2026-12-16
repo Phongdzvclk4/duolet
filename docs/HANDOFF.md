@@ -1,5 +1,17 @@
 # Bàn giao duolet 0.3.0 — 14/12/2026
 
+## Web dùng thử qua QR và khoảnh khắc có caption/vị trí — 16/12/2026
+
+Đã xuất bản Flutter web release tại `https://phongdzvclk4.github.io/duolet/` qua GitHub Pages, nhánh `gh-pages`. Link app và `duolet-qr.png` đều trả HTTP 200; trình duyệt đã hiển thị đăng nhập duolet, kiểm tra đăng nhập sai trả đúng thông báo. Mã QR tại `docs/duolet-qr.png` và `D:/CaNhan/duolet-qr.png`; nhóm khoảng 10 người quét QR, đăng ký riêng rồi ghép mã mời. Đây là link public dùng backend/RLS riêng theo từng tài khoản, không phải giới hạn cứng 10 người. Hướng dẫn tại `docs/WEB_TRIAL.md`, cập nhật bằng `scripts/publish-web.ps1`.
+
+Thêm bảng ảnh partner dưới Camera và khi cuộn trang chủ, dựng card theo nhu cầu; lọc đúng người/cặp ACTIVE, thứ tự mới trước. Trả lời giữ `replyToPost`, thả/bỏ cảm xúc ngay trên card, giữ nội dung nếu lỗi. Đưa Hôm nay ăn gì vào ô cũ của Kỷ niệm, mở `/games/food`; Kỷ niệm nằm cuối trang chủ. Camera/PhotoBooth có sửa caption tối đa 500 ký tự và vị trí tùy chọn; người đăng chạm bản đồ OpenStreetMap mở sẵn Việt Nam, đặt tên/đổi/bỏ ghim; người xem mở lại bản đồ từ bài ảnh. Không tự lấy GPS. Bản đồ có attribution, User-Agent, cache của flutter_map và nút thử lại khi lỗi tile.
+
+Migration `202612150004_post_locations.sql` đã chạy trên Supabase thật: thêm JSONB location, RPC kiểm kiểu/tọa độ/tên, giữ transaction upload/couple/streak và UUID idempotency; chữ ký cũ vẫn gọi được qua default argument, base function không được authenticated gọi trực tiếp. Snapshot trả location theo cùng quyền ảnh. Flutter local và Firebase legacy cũng đọc/lưu location; Firebase legacy chưa deploy cloud.
+
+Chuyển phần đọc/ghi/xóa/preview media sang adapter IO/Web: browser dùng Blob/XFile, Android giữ file; uploadBinary hoạt động cho ảnh và video, PhotoBooth dùng adapter đọc/ghép bytes, tải/chia sẻ và phát video dùng đường phù hợp từng nền tảng. Sửa luôn ảnh pinboard Supabase bị đưa vào Image.file. Web build chỉ nhận publishable config, không server key/test password; giữ base `/duolet/`, có màn chờ ban đầu.
+
+Kiểm chứng: analyze không lỗi, 31 tests cũ và 2 widget tests mới đạt (feed reply/react/unpair, sửa caption); test metadata local giữ caption/location sau reaction và JSON reload. PostgreSQL 17 đạt thêm location sai, idempotency không ghi đè vị trí, base RPC không được gọi trực tiếp; live Flutter SDK/cloud smoke đạt đăng/tải ảnh kèm caption/vị trí, partner đọc được, người ngoài và người đã unpair bị chặn. Web release build đạt. Chrome test harness trên máy lỗi bootstrap/treo iframe cả DDC và WASM trước khi chạy bài test; không đánh dấu bài này đạt, đã dừng riêng tiến trình test để cleanup fixture. Bản web release thực đã được mở và kiểm tra login trong trình duyệt. Chưa xác nhận camera/chia sẻ thực trên từng điện thoại hoặc tải đồng thời đủ 10 máy; nhóm dùng thử thực tế là bước kiểm tiếp theo. Không gửi thông tin đăng nhập người dùng vào Git.
+
 ## Rà soát và tối ưu ảnh — 15/12/2026
 
 JPEG từ 350 KB được xử lý trong isolate: giữ tỷ lệ/hướng EXIF, cạnh dài tối đa 1600 px, chất lượng 82; chỉ dùng bản nén nếu nhỏ hơn. Không sửa file gốc, giữ preview và UUID thử lại. PNG/WebP giữ nguyên để không mất trong suốt/animation. Ảnh tải về tối đa 2 MB được giữ trong RAM 30 giây để mở lại không gọi mạng; cache phụ thuộc UID/couple nên bị hủy khi đăng xuất/đổi cặp. Không ghi cache ảnh private xuống đĩa. Edge Function bỏ lần gọi Auth thừa: PostgREST vẫn xác thực JWT và RPC vẫn kiểm tra UID/quyền xem mỗi request, không dùng public URL. Đã deploy `media-download` lên project thật.

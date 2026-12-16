@@ -1,4 +1,5 @@
-import 'dart:io';
+import '../../../core/services/platform_media.dart';
+
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,8 +72,10 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
         requestFullMetadata: false,
       );
       if (!mounted || photo == null) return;
+      final pickedPath = await stagePickedMedia(photo);
+      if (!mounted) return;
       setState(() {
-        _pendingImagePath = photo.path;
+        _pendingImagePath = pickedPath;
         _selectedId = null;
       });
     } catch (_) {
@@ -617,14 +620,16 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: item.imageRef.startsWith('cloud:')
+                      child:
+                          item.imageRef.startsWith('cloud:') ||
+                              item.imageRef.startsWith('supabase:')
                           ? LocalPhoto(
                               filename: item.imageRef,
                               height: double.infinity,
                               fit: BoxFit.cover,
                             )
-                          : Image.file(
-                              File(item.imageRef),
+                          : mediaImage(
+                              item.imageRef,
                               width: double.infinity,
                               height: double.infinity,
                               fit: BoxFit.cover,

@@ -1,11 +1,10 @@
-import 'dart:io';
+import '../../../core/services/platform_media.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:uuid/uuid.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/providers/backend_providers.dart';
@@ -13,9 +12,9 @@ import '../../local/data/local_store.dart';
 
 /// Download through authenticated Storage API each time, never publish a URL.
 /// Temporary media is removed when the viewer closes. Export is user initiated.
-Future<File> resolveMedia(WidgetRef ref, String filename) async {
+Future<String> resolveMedia(WidgetRef ref, String filename) async {
   if (!filename.startsWith('supabase:')) {
-    return File(await ref.read(localStoreProvider).imagePath(filename));
+    return ref.read(localStoreProvider).imagePath(filename);
   }
   final path = filename.substring(9);
   final response = await ref
@@ -24,12 +23,7 @@ Future<File> resolveMedia(WidgetRef ref, String filename) async {
       .invoke('media-download', body: {'path': path})
       .timeout(const Duration(seconds: 90));
   final bytes = response.data as Uint8List;
-  final dir = await getTemporaryDirectory();
-  final file = File(
-    '${dir.path}/annrh-${const Uuid().v4()}.${path.split('.').last}',
-  );
-  await file.writeAsBytes(bytes, flush: true);
-  return file;
+  return writeTempMediaSync(bytes, extension: path.split('.').last);
 }
 
 Future<void> shareMoment(
@@ -42,7 +36,17 @@ Future<void> shareMoment(
   final file = await resolveMedia(ref, filename);
   await SharePlus.instance.share(
     ShareParams(
-      files: [XFile(file.path)],
+      files: [
+        XFile.fromData(
+          await readMediaBytes(file),
+          mimeType: filename.endsWith('.mp4')
+              ? 'video/mp4'
+              : filename.endsWith('.mov')
+              ? 'video/quicktime'
+              : 'image/jpeg',
+        ),
+      ],
+      fileNameOverrides: ['duolet.${mediaExtension(file)}'],
       title: 'Khoảnh khắc duolet',
       sharePositionOrigin: origin,
     ),
@@ -59,7 +63,7 @@ class MomentVideo extends ConsumerStatefulWidget {
 
 class _MomentVideoState extends ConsumerState<MomentVideo> {
   VideoPlayerController? _player;
-  File? _file;
+  String? _file;
   Object? _error;
   int _generation = 0;
   @override
@@ -75,12 +79,12 @@ class _MomentVideoState extends ConsumerState<MomentVideo> {
       final file = await resolveMedia(ref, widget.filename);
       if (!mounted || gen != _generation) {
         if (widget.filename.startsWith('supabase:')) {
-          await file.delete();
+          await removeTempMedia(file);
         }
         return;
       }
       _file = file;
-      final player = VideoPlayerController.file(file);
+      final player = mediaVideoController(file);
       _player = player;
       await player.initialize();
       if (mounted && gen == _generation) setState(() {});
@@ -95,10 +99,8 @@ class _MomentVideoState extends ConsumerState<MomentVideo> {
     final player = _player, file = _file;
     if (player != null) {
       player.dispose().then((_) async {
-        if (file != null &&
-            widget.filename.startsWith('supabase:') &&
-            await file.exists()) {
-          await file.delete();
+        if (file != null && widget.filename.startsWith('supabase:')) {
+          await removeTempMedia(file);
         }
       });
     }

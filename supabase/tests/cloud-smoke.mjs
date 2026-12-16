@@ -38,7 +38,7 @@ try {
   const wrong=await request('/auth/v1/token?grant_type=password','POST',{email:users[0].email,password:'WrongPassword123!'},pub,pub);
   assert.equal(wrong.ok,false); assert.equal(wrong.data.error_code,'invalid_credentials');
   const [a,b,c]=users;
-  if (process.argv.includes('--android') || process.argv.includes('--dart-client')) {
+  if (process.argv.includes('--android') || process.argv.includes('--dart-client') || process.argv.includes('--web-client')) {
     const fixture=new URL('../../config/supabase-test.local.json',import.meta.url);
     await writeFile(fixture,JSON.stringify({...config,TEST_EMAIL_A:a.email,TEST_PASSWORD_A:a.password,
       TEST_EMAIL_B:b.email,TEST_PASSWORD_B:b.password,
@@ -47,12 +47,14 @@ try {
       const flutterEnv={...process.env}; delete flutterEnv.ANNRH_TEST_SERVICE_KEY;
       const device=process.env.ANNRH_TEST_DEVICE??'emulator-5554';
       if (!/^emulator-\d+$/.test(device)) throw Error('Invalid Android test device ID.');
-      const command=process.argv.includes('--dart-client')
+      const command=process.argv.includes('--web-client')
+        ? 'flutter test --platform chrome --wasm test/web_media_test.dart --dart-define=LIVE_SUPABASE_TEST=true --dart-define-from-file=config/supabase-test.local.json'
+        : process.argv.includes('--dart-client')
         ? 'flutter test test/live_supabase_regression_test.dart --dart-define=LIVE_SUPABASE_TEST=true --dart-define-from-file=config/supabase-test.local.json'
         : `flutter test integration_test/supabase_flow_test.dart -d ${device} --dart-define-from-file=config/supabase-test.local.json${process.argv.includes('--registration-only')?' --plain-name Registration:':''}`;
       const test=spawnSync('cmd.exe',['/d','/s','/c',command],
         {cwd:new URL('../../',import.meta.url),env:flutterEnv,stdio:'inherit',timeout:600000});
-      assert.equal(test.status,0,'Android Supabase integration');
+      assert.equal(test.status,0,'Flutter Supabase integration');
     } finally { await rm(fixture,{force:true}); }
   }
   const code=(await rpc(a,'annrh_create_invite')).code;
@@ -74,6 +76,20 @@ try {
   assert.equal((await request('/functions/v1/media-download','POST',{path},c.token,pub)).ok,false);
   const direct=await request(`/rest/v1/couples?id=eq.${cid}`,'PATCH',{streak_count:999},a.token,pub);assert.equal(direct.ok,false);
   console.log('PASS live private Storage / reaction / story reply / direct-write protection');
+  if (process.argv.includes('--browser')) {
+    const fixture=new URL('../../config/browser-test.local.json',import.meta.url);
+    const done=new URL('../.temp/browser-smoke.done',import.meta.url);
+    await mkdir(new URL('../.temp/',import.meta.url),{recursive:true});
+    await rm(done,{force:true});
+    await writeFile(fixture,JSON.stringify({email:b.email,password:b.password}));
+    console.log('Browser fixtures ready (credentials only in ignored config file)');
+    try {
+      const deadline=Date.now()+8*60*1000;
+      while(Date.now()<deadline) {
+        try { await readFile(done); break; } catch { await new Promise(resolve=>setTimeout(resolve,500)); }
+      }
+    } finally { await rm(fixture,{force:true}); await rm(done,{force:true}); }
+  }
   await rpc(a,'annrh_unpair');
   assert.equal((await rpc(b,'annrh_session')).posts.length,0);
   assert.equal((await request('/functions/v1/media-download','POST',{path},b.token,pub)).ok,false);

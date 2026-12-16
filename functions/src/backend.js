@@ -158,6 +158,13 @@ export function backend(db, bucket, clock = () => new Date()) {
       const [metadata] = await bucket.file(path).getMetadata().catch(() => bad('Ảnh chưa được tải lên.'));
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(metadata.contentType) || Number(metadata.size) > 15 * 1024 * 1024 || Number(metadata.size) <= 0) bad('Ảnh không hợp lệ.', 'invalid-argument');
       const caption = typeof data.caption === 'string' ? data.caption.trim().slice(0, 500) : '';
+        const location = data.location ?? null;
+        if (location !== null && (typeof location !== 'object' ||
+          !Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 ||
+          !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180 ||
+          typeof location.label !== 'string' || !location.label.trim() || location.label.length > 120)) {
+          bad('Vị trí không hợp lệ.', 'invalid-argument');
+        }
       return db.runTransaction(async tx => {
         const ref = db.doc(`posts/${uid}_${id}`);
         const existing = await tx.get(ref);
@@ -172,7 +179,7 @@ export function backend(db, bucket, clock = () => new Date()) {
           const c = await active(tx, uid);
           writeDaily = await daily(tx, c, uid, now);
         }
-        tx.create(ref, {ownerId: uid, coupleId: cid, storagePath: path, caption, reactions: {},
+          tx.create(ref, {ownerId: uid, coupleId: cid, storagePath: path, caption, location, reactions: {},
           createdAt: Timestamp.fromDate(now), dayKey: dayKey(now)});
         writeDaily();
         return {id: ref.id};
