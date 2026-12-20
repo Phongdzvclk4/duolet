@@ -104,6 +104,17 @@ try {
   await partner.rpc('annrh_move_pin',[pin,300,400,1.5,0.2]);
   const pins=await a.rpc('annrh_pins',[cid,true]);
   assert.equal(pins[0].x,300); assert.equal(pins[0].revision,2);
+  assert.equal(pins[0].isSticker,false);
+  await assert.rejects(a.rpc('annrh_add_pin',[randomUUID(),pinPath,cid,100,200,true]));
+  const sticker=randomUUID(),stickerPath=`${a.id}/${sticker}.png`;
+  await admin.query("insert into storage.objects(bucket_id,name,metadata) values('annrh-media',$1,$2)",[stickerPath,JSON.stringify({mimetype:'image/png',size:1000})]);
+  await a.rpc('annrh_add_pin',[sticker,stickerPath,cid,100,200,true]);
+  await a.rpc('annrh_add_pin',[sticker,stickerPath,cid,500,600,false]);
+  const sharedSticker=(await partner.rpc('annrh_pins',[cid,true])).find(p=>p.id===sticker);
+  assert.equal(sharedSticker.isSticker,true);
+  assert.equal(sharedSticker.x,100);
+  assert.equal(await partner.rpc('annrh_media_access',[stickerPath]),true);
+  assert.equal(await outsider.rpc('annrh_media_access',[stickerPath]),false);
   await assert.rejects(outsider.rpc('annrh_pins',[cid,true]));
   await assert.rejects(partner.rpc('annrh_delete_pin',[pin]));
   const room={id:'caro',coupleId:cid,kind:'caro',status:'playing',hostId:a.id,guestId:partner.id,

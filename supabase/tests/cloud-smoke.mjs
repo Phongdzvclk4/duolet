@@ -76,6 +76,16 @@ try {
   assert.equal((await request('/functions/v1/media-download','POST',{path},c.token,pub)).ok,false);
   const direct=await request(`/rest/v1/couples?id=eq.${cid}`,'PATCH',{streak_count:999},a.token,pub);assert.equal(direct.ok,false);
   console.log('PASS live private Storage / reaction / story reply / direct-write protection');
+  const stickerId=randomUUID(),stickerPath=`${a.id}/${stickerId}.png`;
+  const stickerUpload=await request(`/storage/v1/object/annrh-media/${stickerPath}`,'POST',png,a.token,pub,'image/png');
+  assert.equal(stickerUpload.ok,true,`sticker upload: ${stickerUpload.status}`);
+  objects.push(stickerPath);
+  await rpc(a,'annrh_add_pin',{p_id:stickerId,p_path:stickerPath,p_expected_couple:cid,p_x:120,p_y:350,p_is_sticker:true});
+  const savedSticker=(await rpc(b,'annrh_pins',{p_scope:cid,p_paired:true})).find(p=>p.id===stickerId);
+  assert.equal(savedSticker.isSticker,true);
+  assert.equal((await request('/functions/v1/media-download','POST',{path:stickerPath},b.token,pub)).ok,true);
+  assert.equal((await request('/functions/v1/media-download','POST',{path:stickerPath},c.token,pub)).ok,false);
+  console.log('PASS live sticker upload / partner Canvas / private download');
   if (process.argv.includes('--browser')) {
     const fixture=new URL('../../config/browser-test.local.json',import.meta.url);
     const done=new URL('../.temp/browser-smoke.done',import.meta.url);
@@ -91,6 +101,7 @@ try {
     } finally { await rm(fixture,{force:true}); await rm(done,{force:true}); }
   }
   await rpc(a,'annrh_unpair');
+  assert.equal((await request('/functions/v1/media-download','POST',{path:stickerPath},b.token,pub)).ok,false);
   assert.equal((await rpc(b,'annrh_session')).posts.length,0);
   assert.equal((await request('/functions/v1/media-download','POST',{path},b.token,pub)).ok,false);
   await rpc(a,'annrh_find_match'); await rpc(c,'annrh_find_match');

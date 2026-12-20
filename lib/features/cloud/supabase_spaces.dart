@@ -66,6 +66,7 @@ class SupabaseGamesRepository implements GamesRepository {
 class SupabasePinboardRepository implements PinboardRepository {
   SupabasePinboardRepository(this.api);
   final SupabaseRepository api;
+  final _pendingPins = <(String, String, String), String>{};
   SupabaseClient get client => api.client;
   Future<List<PinboardItem>> _load(String scope, bool paired) async {
     final raw = await client.rpc(
@@ -88,6 +89,7 @@ class SupabasePinboardRepository implements PinboardRepository {
   );
   @override
   Future<PinboardItem> addItem({
+    bool isSticker = false,
     required String scopeId,
     required bool paired,
     required String ownerId,
@@ -98,7 +100,8 @@ class SupabasePinboardRepository implements PinboardRepository {
     if (ownerId != client.auth.currentUser?.id) {
       throw const LocalFailure('Tài khoản đã thay đổi.');
     }
-    final request = api.id();
+    final key = (ownerId, scopeId, localImagePath);
+    final request = _pendingPins.putIfAbsent(key, api.id);
     final path = await api.upload(localImagePath, request);
     await client.rpc(
       'annrh_add_pin',
@@ -108,9 +111,15 @@ class SupabasePinboardRepository implements PinboardRepository {
         'p_expected_couple': paired ? scopeId : null,
         'p_x': x,
         'p_y': y,
+        'p_is_sticker': isSticker,
       },
     );
-    return (await _load(scopeId, paired)).firstWhere((p) => p.id == request);
+    final saved = (await _load(
+      scopeId,
+      paired,
+    )).firstWhere((p) => p.id == request);
+    _pendingPins.remove(key);
+    return saved;
   }
 
   @override

@@ -12,6 +12,8 @@ import '../../local/application/local_session_controller.dart';
 import '../application/pinboard_controller.dart';
 import '../models/pinboard_item.dart';
 import 'local_photo.dart';
+import '../data/sticker_service.dart';
+import 'sticker_editor_screen.dart';
 
 class PhotoSpaceScreen extends ConsumerStatefulWidget {
   const PhotoSpaceScreen({super.key});
@@ -36,6 +38,8 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
 
   int _themeIndex = 0;
   String? _pendingImagePath;
+  bool _pendingIsSticker = false;
+  PinboardScope? _stickerScope;
   String? _selectedId;
   String? _draggingId;
   bool _overTrash = false;
@@ -58,6 +62,9 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
 
   @override
   void dispose() {
+    if (_pendingIsSticker && _pendingImagePath != null) {
+      removeTempMedia(_pendingImagePath!);
+    }
     _transform.dispose();
     super.dispose();
   }
@@ -74,8 +81,14 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
       if (!mounted || photo == null) return;
       final pickedPath = await stagePickedMedia(photo);
       if (!mounted) return;
+      if (_pendingIsSticker && _pendingImagePath != null) {
+        await removeTempMedia(_pendingImagePath!);
+      }
+      if (!mounted) return;
       setState(() {
         _pendingImagePath = pickedPath;
+        _pendingIsSticker = false;
+        _stickerScope = null;
         _selectedId = null;
       });
     } catch (_) {
@@ -90,15 +103,73 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
   Future<void> _pinAt(Offset canvasPosition) async {
     final pending = _pendingImagePath;
     if (pending == null) return;
+    final sticker = _pendingIsSticker;
+    if (sticker && _stickerScope != ref.read(pinboardScopeProvider)) {
+      setState(() {
+        _pendingImagePath = null;
+        _pendingIsSticker = false;
+        _stickerScope = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không gian ảnh đã thay đổi. Hãy tạo lại sticker.'),
+        ),
+      );
+      await removeTempMedia(pending);
+      return;
+    }
     final clampedX = canvasPosition.dx.clamp(120.0, _canvasSize - 120.0);
     final clampedY = canvasPosition.dy.clamp(120.0, _canvasSize - 120.0);
     setState(() => _pendingImagePath = null);
     final ok = await ref
         .read(pinboardControllerProvider.notifier)
-        .addPinnedPhoto(localImagePath: pending, x: clampedX, y: clampedY);
+        .addPinnedPhoto(
+          localImagePath: pending,
+          x: clampedX,
+          y: clampedY,
+          isSticker: sticker,
+        );
     if (!ok && mounted) {
       setState(() => _pendingImagePath = pending);
+    } else if (sticker) {
+      await removeTempMedia(pending);
     }
+  }
+
+  Future<void> _createSticker() async {
+    final scope = ref.read(pinboardScopeProvider);
+    if (scope == null) return;
+    if (!supportsOfflineStickers) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tạo sticker offline cần bản cài Android/iOS. Web vẫn xem và di chuyển sticker được.',
+          ),
+        ),
+      );
+      return;
+    }
+    final path = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const StickerEditorScreen()),
+    );
+    if (path == null) return;
+    if (!mounted) {
+      await removeTempMedia(path);
+      return;
+    }
+    if (_pendingIsSticker && _pendingImagePath != null) {
+      await removeTempMedia(_pendingImagePath!);
+    }
+    if (!mounted) {
+      await removeTempMedia(path);
+      return;
+    }
+    setState(() {
+      _pendingImagePath = path;
+      _pendingIsSticker = true;
+      _stickerScope = scope;
+      _selectedId = null;
+    });
   }
 
   bool _isPointOverTrash(Offset globalPosition) {
@@ -278,7 +349,14 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                               ],
                             ),
                           ),
-                        for (final item in items) _buildPinCard(item),
+                        for (final item in items.where(
+                          (item) => !item.isSticker,
+                        ))
+                          _buildPinCard(item),
+                        for (final item in items.where(
+                          (item) => item.isSticker,
+                        ))
+                          _buildPinCard(item),
                       ],
                     ),
                   ),
@@ -370,10 +448,12 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                           size: 18,
                         ),
                         const SizedBox(width: 8),
-                        const Flexible(
+                        Flexible(
                           child: Text(
-                            'Tap 2 lần vào vị trí bất kỳ để ghim ảnh xuống',
-                            style: TextStyle(
+                            _pendingIsSticker
+                                ? 'Chạm ảnh để dán đè hoặc chạm đúp vào chỗ trống'
+                                : 'Chạm đúp vào vị trí muốn ghim ảnh',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -382,8 +462,17 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          onPressed: () =>
-                              setState(() => _pendingImagePath = null),
+                          onPressed: () {
+                            if (_pendingIsSticker &&
+                                _pendingImagePath != null) {
+                              removeTempMedia(_pendingImagePath!);
+                            }
+                            setState(() {
+                              _pendingImagePath = null;
+                              _pendingIsSticker = false;
+                              _stickerScope = null;
+                            });
+                          },
                           icon: const Icon(
                             Icons.close,
                             color: Colors.white,
@@ -440,26 +529,46 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                     () => _themeIndex = (_themeIndex + 1) % _themes.length,
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: mutating ? null : _pickImage,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.dark
-                        ? const Color(0xFF3E3E44)
-                        : Colors.white,
-                    foregroundColor: palette.dark ? Colors.white : Colors.black,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: mutating ? null : _pickImage,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.dark
+                            ? const Color(0xFF3E3E44)
+                            : Colors.white,
+                        foregroundColor: palette.dark
+                            ? Colors.white
+                            : Colors.black,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const Text(
+                        'Thêm Ảnh',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
+                    TextButton.icon(
+                      onPressed: mutating ? null : _createSticker,
+                      icon: Icon(
+                        Icons.auto_fix_high,
+                        color: palette.dark ? Colors.white : Colors.black,
+                      ),
+                      label: Text(
+                        'Tạo sticker',
+                        style: TextStyle(
+                          color: palette.dark ? Colors.white : Colors.black,
+                        ),
+                      ),
                     ),
-                  ),
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: const Text(
-                    'Thêm Ảnh',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  ],
                 ),
                 _CirclePillButton(
                   icon: Icons.help_outline_rounded,
@@ -500,6 +609,10 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
       top: offset.dy - _cardHeight / 2,
       child: GestureDetector(
         onTap: () {
+          if (_pendingIsSticker && _pendingImagePath != null) {
+            _pinAt(offset);
+            return;
+          }
           setState(() {
             _selectedId = isSelected ? null : item.id;
             _liveScale = null;
@@ -599,62 +712,87 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
               duration: const Duration(milliseconds: 120),
               width: _cardWidth,
               height: _cardHeight,
-              padding: const EdgeInsets.all(7),
+              padding: EdgeInsets.all(item.isSticker ? 0 : 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF8EC),
+                color: item.isSticker
+                    ? Colors.transparent
+                    : const Color(0xFFFFF8EC),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFF3E8BFF) : Colors.black12,
+                  color: isSelected
+                      ? const Color(0xFF3E8BFF)
+                      : item.isSticker
+                      ? Colors.transparent
+                      : Colors.black12,
                   width: isSelected ? 3 : 1,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDragging ? .5 : .3),
-                    blurRadius: isDragging ? 22 : 12,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                boxShadow: item.isSticker
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDragging ? .5 : .3,
+                          ),
+                          blurRadius: isDragging ? 22 : 12,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
               ),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child:
-                          item.imageRef.startsWith('cloud:') ||
-                              item.imageRef.startsWith('supabase:')
-                          ? LocalPhoto(
-                              filename: item.imageRef,
-                              height: double.infinity,
-                              fit: BoxFit.cover,
-                            )
-                          : mediaImage(
-                              item.imageRef,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Center(
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  color: Colors.black45,
-                                ),
-                              ),
-                            ),
+              child: item.isSticker
+                  ? (item.imageRef.startsWith('cloud:') ||
+                            item.imageRef.startsWith('supabase:')
+                        ? LocalPhoto(
+                            filename: item.imageRef,
+                            height: double.infinity,
+                            fit: BoxFit.contain,
+                            radius: 0,
+                          )
+                        : mediaImage(
+                            item.imageRef,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.contain,
+                          ))
+                  : Column(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child:
+                                item.imageRef.startsWith('cloud:') ||
+                                    item.imageRef.startsWith('supabase:')
+                                ? LocalPhoto(
+                                    filename: item.imageRef,
+                                    height: double.infinity,
+                                    fit: BoxFit.cover,
+                                  )
+                                : mediaImage(
+                                    item.imageRef,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Center(
+                                      child: Icon(
+                                        Icons.broken_image_outlined,
+                                        color: Colors.black45,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          isSelected ? '2 ngón xoay/zoom' : 'duolet pin',
+                          style: TextStyle(
+                            color: isSelected
+                                ? const Color(0xFF2869CC)
+                                : const Color(0xFF6B5843),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    isSelected ? '2 ngón xoay/zoom' : 'duolet pin',
-                    style: TextStyle(
-                      color: isSelected
-                          ? const Color(0xFF2869CC)
-                          : const Color(0xFF6B5843),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

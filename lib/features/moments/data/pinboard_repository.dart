@@ -22,6 +22,7 @@ abstract class PinboardRepository {
   Stream<List<PinboardItem>> watchItems(String scopeId, {required bool paired});
 
   Future<PinboardItem> addItem({
+    bool isSticker = false,
     required String scopeId,
     required bool paired,
     required String ownerId,
@@ -115,15 +116,20 @@ class LocalPinboardRepository implements PinboardRepository {
     }
   }
 
-  Future<String> _persistLocalImage(String sourcePath, String id) async {
+  Future<String> _persistLocalImage(
+    String sourcePath,
+    String id,
+    bool isSticker,
+  ) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final folder = Directory('${dir.path}/pinboard');
       if (!await folder.exists()) await folder.create(recursive: true);
-      final dest = '${folder.path}/$id.jpg';
+      final dest = '${folder.path}/$id.${isSticker ? 'png' : 'jpg'}';
       await File(sourcePath).copy(dest);
       return dest;
     } catch (_) {
+      if (isSticker) rethrow;
       return sourcePath;
     }
   }
@@ -139,6 +145,7 @@ class LocalPinboardRepository implements PinboardRepository {
 
   @override
   Future<PinboardItem> addItem({
+    bool isSticker = false,
     required String scopeId,
     required bool paired,
     required String ownerId,
@@ -149,12 +156,13 @@ class LocalPinboardRepository implements PinboardRepository {
     final current = List<PinboardItem>.of(await _load(scopeId));
     final id =
         'pin_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 20)}';
-    final savedPath = await _persistLocalImage(localImagePath, id);
+    final savedPath = await _persistLocalImage(localImagePath, id, isSticker);
     final item = PinboardItem(
       id: id,
       coupleId: scopeId,
       ownerId: ownerId,
       imageRef: savedPath,
+      isSticker: isSticker,
       x: x,
       y: y,
       scale: 1.0,
@@ -236,6 +244,7 @@ class FirestorePinboardRepository implements PinboardRepository {
 
   @override
   Future<PinboardItem> addItem({
+    bool isSticker = false,
     required String scopeId,
     required bool paired,
     required String ownerId,
@@ -254,17 +263,21 @@ class FirestorePinboardRepository implements PinboardRepository {
     final id =
         'pin_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 20)}';
     final storagePath = paired
-        ? 'pinboard/$scopeId/$id.jpg'
+        ? 'pinboard/$scopeId/$id.${isSticker ? 'png' : 'jpg'}'
         : 'uploads/$ownerId/$id/image.jpg';
     await storage
         .ref(storagePath)
-        .putFile(file, SettableMetadata(contentType: 'image/jpeg'));
+        .putFile(
+          file,
+          SettableMetadata(contentType: isSticker ? 'image/png' : 'image/jpeg'),
+        );
 
     final item = PinboardItem(
       id: id,
       coupleId: scopeId,
       ownerId: ownerId,
       imageRef: 'cloud:$storagePath',
+      isSticker: isSticker,
       x: x,
       y: y,
       scale: 1.0,

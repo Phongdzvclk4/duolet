@@ -58,9 +58,11 @@ class LocalPhoto extends ConsumerWidget {
     required this.filename,
     this.height = 240,
     this.fit = BoxFit.cover,
+    this.radius = 12,
   });
   final String filename;
   final double height;
+  final double radius;
   final BoxFit fit;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,7 +94,7 @@ class LocalPhoto extends ConsumerWidget {
               ),
             ),
             data: (bytes) => ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(radius),
               child: Image.memory(
                 bytes,
                 width: double.infinity,
@@ -104,7 +106,7 @@ class LocalPhoto extends ConsumerWidget {
           );
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(radius),
       child: ref
           .watch(localPhotoPathProvider(filename))
           .when(

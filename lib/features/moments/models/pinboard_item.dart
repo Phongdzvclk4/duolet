@@ -13,6 +13,7 @@ class PinboardItem {
     required this.updatedBy,
     required this.updatedAt,
     this.revision = 1,
+    this.isSticker = false,
   });
 
   final String id;
@@ -26,6 +27,7 @@ class PinboardItem {
   final String updatedBy;
   final DateTime updatedAt;
   final int revision;
+  final bool isSticker;
 
   PinboardItem copyWith({
     double? x,
@@ -40,6 +42,7 @@ class PinboardItem {
     coupleId: coupleId,
     ownerId: ownerId,
     imageRef: imageRef,
+    isSticker: isSticker,
     x: x ?? this.x,
     y: y ?? this.y,
     scale: scale ?? this.scale,
@@ -53,6 +56,7 @@ class PinboardItem {
     'coupleId': coupleId,
     'ownerId': ownerId,
     'imageRef': imageRef,
+    'isSticker': isSticker,
     'x': x,
     'y': y,
     'scale': scale,
@@ -78,6 +82,7 @@ class PinboardItem {
       coupleId: data['coupleId'] as String? ?? coupleId ?? '',
       ownerId: data['ownerId'] as String? ?? '',
       imageRef: data['imageRef'] as String? ?? '',
+      isSticker: data['isSticker'] as bool? ?? false,
       x: (data['x'] as num?)?.toDouble() ?? 1000.0,
       y: (data['y'] as num?)?.toDouble() ?? 1000.0,
       scale: (data['scale'] as num?)?.toDouble() ?? 1.0,
@@ -93,6 +98,7 @@ class PinboardItem {
     'coupleId': coupleId,
     'ownerId': ownerId,
     'imageRef': imageRef,
+    'isSticker': isSticker,
     'x': x,
     'y': y,
     'scale': scale,
@@ -107,6 +113,7 @@ class PinboardItem {
     coupleId: json['coupleId'] as String? ?? '',
     ownerId: json['ownerId'] as String? ?? '',
     imageRef: json['imageRef'] as String? ?? '',
+    isSticker: json['isSticker'] as bool? ?? false,
     x: (json['x'] as num?)?.toDouble() ?? 1000.0,
     y: (json['y'] as num?)?.toDouble() ?? 1000.0,
     scale: (json['scale'] as num?)?.toDouble() ?? 1.0,

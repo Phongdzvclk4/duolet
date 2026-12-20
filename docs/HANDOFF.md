@@ -1,5 +1,11 @@
 # Bàn giao duolet 0.3.0 — 14/12/2026
 
+## Tạo sticker trong Không gian ảnh
+
+Trên bản cài Android/iOS, mở Không gian ảnh, chọn **Tạo sticker**, chọn ảnh có người và xem bản PNG trong suốt trước khi dùng. Chạm ảnh có sẵn để dán đè hoặc chạm đúp vào chỗ trống. Kéo, thu phóng và xoay sticker bằng thao tác Canvas hiện có. ML Kit Selfie Segmentation phân đoạn người trên thiết bị. Phần tạo sticker hoạt động offline, còn lưu vào Canvas dùng Supabase online cần mạng. Bản web có thể xem và chỉnh sticker đồng bộ.
+
+Migration `202612180001_pinboard_stickers.sql` đã áp dụng trên Supabase. Sticker lưu trong bucket private như ảnh Canvas, được phân lớp lên trên ảnh. RPC cũ vẫn nhận năm tham số và ảnh cũ giữ cách hiển thị cũ. Test PostgreSQL và smoke thật kiểm tra PNG, đọc theo cặp, retry không ghi đè và thu hồi quyền sau khi hủy ghép. Firebase legacy lưu cờ sticker trong tài liệu pinboard. iOS cần kiểm tra build và chạy trên máy có Xcode.
+
 ## Web dùng thử qua QR và khoảnh khắc có caption/vị trí — 16/12/2026
 
 Đã xuất bản Flutter web release tại `https://phongdzvclk4.github.io/duolet/` qua GitHub Pages, nhánh `gh-pages`. Link app và `duolet-qr.png` đều trả HTTP 200; trình duyệt đã hiển thị đăng nhập duolet, kiểm tra đăng nhập sai trả đúng thông báo. Mã QR tại `docs/duolet-qr.png` và `D:/CaNhan/duolet-qr.png`; nhóm khoảng 10 người quét QR, đăng ký riêng rồi ghép mã mời. Đây là link public dùng backend/RLS riêng theo từng tài khoản, không phải giới hạn cứng 10 người. Hướng dẫn tại `docs/WEB_TRIAL.md`, cập nhật bằng `scripts/publish-web.ps1`.

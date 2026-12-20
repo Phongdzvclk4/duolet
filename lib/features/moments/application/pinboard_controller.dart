@@ -58,6 +58,7 @@ class PinboardController extends Notifier<AsyncValue<void>> {
   }
 
   Future<bool> addPinnedPhoto({
+    bool isSticker = false,
     required String localImagePath,
     required double x,
     required double y,
@@ -69,6 +70,7 @@ class PinboardController extends Notifier<AsyncValue<void>> {
           paired: scope.paired,
           ownerId: scope.actorId,
           localImagePath: localImagePath,
+          isSticker: isSticker,
           x: x,
           y: y,
         ),
