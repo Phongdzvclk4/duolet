@@ -1,5 +1,13 @@
 # Bàn giao duolet 0.3.0 — 14/12/2026
 
+## Ảnh Canvas nhẹ hơn, lưu thao tác ngay và gợi ý caption
+
+Ảnh thường mới ghim vào Không gian ảnh có hai bản JPEG. Thumbnail tối đa 48 KiB và cạnh dài 420 px. Bản HD tối đa 480 KiB và cạnh dài 1600 px. Ảnh đơn giản có thể nhỏ hơn nhiều. Canvas dùng thumbnail khi nhìn xa và tiếp tục hiển thị nó trong lúc tải HD khi zoom. Chạm đúp vào ảnh mở chế độ xem HD. Màu chủ đạo lấy từ mẫu ảnh để tô viền và tông khung. Ảnh Canvas cũ dùng file hiện có. Sticker PNG tiếp tục giữ alpha.
+
+Migration `202612200001_pinboard_photo_variants.sql` đã áp dụng trên Supabase. Thumbnail có cùng quyền truy cập theo cặp như ảnh HD. Khi xóa ghim, cả hai file được bỏ tham chiếu rồi xóa qua Storage API. Phiên bản gọi RPC cũ vẫn tương thích. Tọa độ canvas chuẩn hóa theo cạnh 2400, lưu kèm vị trí cũ để đọc dữ liệu trên phiên bản cũ. Firestore legacy ghi thêm tọa độ chuẩn hóa và metadata phiên bản ảnh. Canvas giữ thay đổi kéo/xoay/zoom trong bộ nhớ đến khi snapshot có số revision được xác nhận. Khi lưu thất bại, Canvas trở về dữ liệu máy chủ và báo lỗi.
+
+Android có **Gợi ý theo ảnh** trong hộp caption của Camera và PhotoBooth. ML Kit Image Labeling xử lý ảnh trên máy, đưa ra vài câu tiếng Việt theo cảnh phổ biến. Gợi ý chỉ điền vào ô caption khi người dùng chọn. Bản iOS chưa bật gợi ý vì cần đóng gói resource ML Kit và xác minh bằng Xcode. Mã hóa đầu cuối là hạng mục tùy chọn còn lại. Luồng ảnh bài đăng vẫn dùng quy trình nén trước đó.
+
 ## Tạo sticker trong Không gian ảnh
 
 Trên bản cài Android/iOS, mở Không gian ảnh, chọn **Tạo sticker**, chọn ảnh có người và xem bản PNG trong suốt trước khi dùng. Chạm ảnh có sẵn để dán đè hoặc chạm đúp vào chỗ trống. Kéo, thu phóng và xoay sticker bằng thao tác Canvas hiện có. ML Kit Selfie Segmentation phân đoạn người trên thiết bị. Phần tạo sticker hoạt động offline, còn lưu vào Canvas dùng Supabase online cần mạng. Bản web có thể xem và chỉnh sticker đồng bộ.

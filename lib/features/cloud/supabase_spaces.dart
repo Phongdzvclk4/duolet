@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/platform_media.dart';
 import '../games/data/games_repository.dart';
 import '../games/models/game_models.dart';
 import '../local/data/local_store.dart';
 import '../moments/data/pinboard_repository.dart';
+import '../moments/data/canvas_photo.dart';
 import '../moments/models/pinboard_item.dart';
 import 'supabase_repository.dart';
 
@@ -67,12 +72,13 @@ class SupabasePinboardRepository implements PinboardRepository {
   SupabasePinboardRepository(this.api);
   final SupabaseRepository api;
   final _pendingPins = <(String, String, String), String>{};
+  final _changes = StreamController<void>.broadcast();
+  void dispose() => unawaited(_changes.close());
   SupabaseClient get client => api.client;
   Future<List<PinboardItem>> _load(String scope, bool paired) async {
-    final raw = await client.rpc(
-      'annrh_pins',
-      params: {'p_scope': scope, 'p_paired': paired},
-    );
+    final raw = await client
+        .rpc('annrh_pins', params: {'p_scope': scope, 'p_paired': paired})
+        .timeout(const Duration(seconds: 12));
     return (raw as List)
         .map((j) => PinboardItem.fromJson(Map<String, dynamic>.from(j as Map)))
         .toList();
@@ -86,6 +92,7 @@ class SupabasePinboardRepository implements PinboardRepository {
     client,
     () => _load(scopeId, paired),
     tables: const ['pinboard_items', 'profiles'],
+    invalidations: _changes.stream,
   );
   @override
   Future<PinboardItem> addItem({
@@ -102,28 +109,56 @@ class SupabasePinboardRepository implements PinboardRepository {
     }
     final key = (ownerId, scopeId, localImagePath);
     final request = _pendingPins.putIfAbsent(key, api.id);
-    final path = await api.upload(localImagePath, request);
-    await client.rpc(
-      'annrh_add_pin',
-      params: {
-        'p_id': request,
-        'p_path': path,
-        'p_expected_couple': paired ? scopeId : null,
-        'p_x': x,
-        'p_y': y,
-        'p_is_sticker': isSticker,
-      },
-    );
+    final CanvasPhoto? variants = isSticker
+        ? null
+        : await compute(
+            prepareCanvasPhoto,
+            await readMediaBytes(localImagePath),
+          );
+    final String path;
+    String? thumbnail;
+    if (variants == null) {
+      path = await api.upload(localImagePath, request);
+    } else {
+      final uploads = await Future.wait([
+        api.uploadPrepared(ownerId, request, 'jpg', 'image/jpeg', variants.hd),
+        api.uploadPrepared(
+          ownerId,
+          '$request-ab',
+          'jpg',
+          'image/jpeg',
+          variants.thumbnail,
+        ),
+      ]);
+      path = uploads[0];
+      thumbnail = uploads[1];
+    }
+    await client
+        .rpc(
+          'annrh_add_pin',
+          params: {
+            'p_id': request,
+            'p_path': path,
+            'p_expected_couple': paired ? scopeId : null,
+            'p_x': x,
+            'p_y': y,
+            'p_is_sticker': isSticker,
+            'p_thumbnail_path': thumbnail,
+            'p_color': variants?.color,
+          },
+        )
+        .timeout(const Duration(seconds: 15));
     final saved = (await _load(
       scopeId,
       paired,
     )).firstWhere((p) => p.id == request);
     _pendingPins.remove(key);
+    _changes.add(null);
     return saved;
   }
 
   @override
-  Future<void> updateTransform({
+  Future<int> updateTransform({
     required String scopeId,
     required bool paired,
     required String itemId,
@@ -133,16 +168,20 @@ class SupabasePinboardRepository implements PinboardRepository {
     required double scale,
     required double rotation,
   }) async {
-    await client.rpc(
-      'annrh_move_pin',
-      params: {
-        'p_id': itemId,
-        'p_x': x,
-        'p_y': y,
-        'p_scale': scale,
-        'p_rotation': rotation,
-      },
-    );
+    final result = await client
+        .rpc(
+          'annrh_move_pin',
+          params: {
+            'p_id': itemId,
+            'p_x': x,
+            'p_y': y,
+            'p_scale': scale,
+            'p_rotation': rotation,
+          },
+        )
+        .timeout(const Duration(seconds: 12));
+    _changes.add(null);
+    return (result as Map)['revision'] as int;
   }
 
   @override
@@ -154,8 +193,13 @@ class SupabasePinboardRepository implements PinboardRepository {
   }) async {
     final raw = await client.rpc('annrh_delete_pin', params: {'p_id': itemId});
     final path = (raw as Map)['path'] as String?;
+    final thumbnail = raw['thumbnailPath'] as String?;
+    _changes.add(null);
     if (path != null) {
-      await client.storage.from(SupabaseRepository.bucket).remove([path]);
+      await client.storage.from(SupabaseRepository.bucket).remove([
+        path,
+        ?thumbnail,
+      ]);
     }
   }
 }

@@ -7,6 +7,7 @@ import 'package:couple_app/core/providers/firebase_providers.dart';
 import 'package:couple_app/features/local/application/local_session_controller.dart';
 import 'package:couple_app/features/local/models/local_session.dart';
 import 'package:couple_app/features/moments/presentation/local_photo.dart';
+import 'package:couple_app/features/moments/data/pinboard_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
@@ -128,7 +129,50 @@ void main() {
           'partner download ${downloadTimer.elapsedMilliseconds} ms; cache reused',
         );
         expect(c.read(localSessionProvider).requireValue.serverStreakCount, 1);
+        final pins = c.read(pinboardRepositoryProvider);
+        final pin = await pins.addItem(
+          scopeId: s.activeCouple!.id,
+          paired: true,
+          ownerId: s.selectedId,
+          localImagePath: file.path,
+          x: 600,
+          y: 1200,
+        );
+        final thumbPath = pin.thumbnailRef!.substring(9);
+        final thumbnail = await partner.functions.invoke(
+          'media-download',
+          body: {'path': thumbPath},
+        );
+        expect(
+          (thumbnail.data as Uint8List).length,
+          lessThanOrEqualTo(48 * 1024),
+        );
+        final hd = await partner.functions.invoke(
+          'media-download',
+          body: {'path': pin.imageRef.substring(9)},
+        );
+        expect(
+          image.decodeJpg(hd.data as Uint8List)!.width,
+          greaterThan(image.decodeJpg(thumbnail.data as Uint8List)!.width),
+        );
+        expect(
+          await pins.updateTransform(
+            scopeId: s.activeCouple!.id,
+            paired: true,
+            itemId: pin.id,
+            actorId: s.selectedId,
+            x: 1200,
+            y: 1200,
+            scale: 1.3,
+            rotation: .2,
+          ),
+          2,
+        );
         await api.unpair();
+        await expectLater(
+          partner.functions.invoke('media-download', body: {'path': thumbPath}),
+          throwsA(isA<FunctionException>()),
+        );
         await eventually(
           () => c.read(localSessionProvider).asData?.value.activeCouple == null,
         );

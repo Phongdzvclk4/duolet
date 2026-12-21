@@ -5,18 +5,21 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/providers/firebase_providers.dart';
 import '../../../core/providers/backend_providers.dart';
+import '../../../core/services/platform_media.dart';
 import '../../cloud/supabase_spaces.dart';
 import '../../cloud/cloud_repository.dart';
 import '../../cloud/supabase_repository.dart';
 
 import '../../local/data/local_store.dart';
 import '../models/pinboard_item.dart';
+import 'canvas_photo.dart';
 
 abstract class PinboardRepository {
   Stream<List<PinboardItem>> watchItems(String scopeId, {required bool paired});
@@ -31,7 +34,7 @@ abstract class PinboardRepository {
     required double y,
   });
 
-  Future<void> updateTransform({
+  Future<int> updateTransform({
     required String scopeId,
     required bool paired,
     required String itemId,
@@ -55,9 +58,11 @@ final pinboardRepositoryProvider = Provider<PinboardRepository>((ref) {
     return LocalPinboardRepository();
   }
   if (usesSupabase) {
-    return SupabasePinboardRepository(
+    final repository = SupabasePinboardRepository(
       ref.read(cloudRepositoryProvider) as SupabaseRepository,
     );
+    ref.onDispose(repository.dispose);
+    return repository;
   }
   return FirestorePinboardRepository(
     firestore: ref.read(firestoreProvider),
@@ -156,12 +161,34 @@ class LocalPinboardRepository implements PinboardRepository {
     final current = List<PinboardItem>.of(await _load(scopeId));
     final id =
         'pin_${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(1 << 20)}';
-    final savedPath = await _persistLocalImage(localImagePath, id, isSticker);
+    final variants = isSticker || kIsWeb
+        ? null
+        : await compute(
+            prepareCanvasPhoto,
+            await readMediaBytes(localImagePath),
+          );
+    final String savedPath;
+    String? thumbnail;
+    if (variants == null) {
+      savedPath = await _persistLocalImage(localImagePath, id, isSticker);
+    } else {
+      final dir = await getApplicationDocumentsDirectory();
+      final folder = await Directory('${dir.path}/pinboard')
+          .create(recursive: true);
+      savedPath = '${folder.path}/$id.jpg';
+      thumbnail = '${folder.path}/$id-thumb.jpg';
+      await Future.wait([
+        File(savedPath).writeAsBytes(variants.hd),
+        File(thumbnail).writeAsBytes(variants.thumbnail),
+      ]);
+    }
     final item = PinboardItem(
       id: id,
       coupleId: scopeId,
       ownerId: ownerId,
       imageRef: savedPath,
+      thumbnailRef: thumbnail,
+      dominantColor: variants?.color,
       isSticker: isSticker,
       x: x,
       y: y,
@@ -177,7 +204,7 @@ class LocalPinboardRepository implements PinboardRepository {
   }
 
   @override
-  Future<void> updateTransform({
+  Future<int> updateTransform({
     required String scopeId,
     required bool paired,
     required String itemId,
@@ -189,7 +216,7 @@ class LocalPinboardRepository implements PinboardRepository {
   }) async {
     final current = List<PinboardItem>.of(await _load(scopeId));
     final index = current.indexWhere((e) => e.id == itemId);
-    if (index < 0) return;
+    if (index < 0) throw const LocalFailure('Ảnh không còn trên Canvas.');
     final target = current[index];
     current[index] = target.copyWith(
       x: x,
@@ -201,6 +228,7 @@ class LocalPinboardRepository implements PinboardRepository {
       revision: target.revision + 1,
     );
     await _save(scopeId, current);
+    return target.revision + 1;
   }
 
   @override
@@ -265,18 +293,32 @@ class FirestorePinboardRepository implements PinboardRepository {
     final storagePath = paired
         ? 'pinboard/$scopeId/$id.${isSticker ? 'png' : 'jpg'}'
         : 'uploads/$ownerId/$id/image.jpg';
-    await storage
-        .ref(storagePath)
-        .putFile(
-          file,
-          SettableMetadata(contentType: isSticker ? 'image/png' : 'image/jpeg'),
-        );
+    final variants = isSticker
+        ? null
+        : await compute(prepareCanvasPhoto, await file.readAsBytes());
+    String? thumbnail;
+    if (variants == null) {
+      await storage
+          .ref(storagePath)
+          .putFile(file, SettableMetadata(contentType: 'image/png'));
+    } else {
+      thumbnail = paired
+          ? 'pinboard/$scopeId/$id-thumb.jpg'
+          : 'uploads/$ownerId/$id-thumb/image.jpg';
+      final metadata = SettableMetadata(contentType: 'image/jpeg');
+      await Future.wait([
+        storage.ref(storagePath).putData(variants.hd, metadata),
+        storage.ref(thumbnail).putData(variants.thumbnail, metadata),
+      ]);
+    }
 
     final item = PinboardItem(
       id: id,
       coupleId: scopeId,
       ownerId: ownerId,
       imageRef: 'cloud:$storagePath',
+      thumbnailRef: thumbnail == null ? null : 'cloud:$thumbnail',
+      dominantColor: variants?.color,
       isSticker: isSticker,
       x: x,
       y: y,
@@ -294,7 +336,7 @@ class FirestorePinboardRepository implements PinboardRepository {
   }
 
   @override
-  Future<void> updateTransform({
+  Future<int> updateTransform({
     required String scopeId,
     required bool paired,
     required String itemId,
@@ -305,19 +347,22 @@ class FirestorePinboardRepository implements PinboardRepository {
     required double rotation,
   }) async {
     final docRef = _collection(scopeId, paired: paired).doc(itemId);
-    await firestore.runTransaction((tx) async {
+    return firestore.runTransaction((tx) async {
       final snap = await tx.get(docRef);
-      if (!snap.exists) return;
+      if (!snap.exists) throw const LocalFailure('Ảnh không còn trên Canvas.');
       final currentRevision = (snap.data()?['revision'] as num?)?.toInt() ?? 1;
       tx.update(docRef, {
         'x': x,
         'y': y,
+        'normalizedX': x / pinboardExtent,
+        'normalizedY': y / pinboardExtent,
         'scale': scale.clamp(0.4, 3.0),
         'rotation': rotation,
         'updatedBy': actorId,
         'updatedAt': FieldValue.serverTimestamp(),
         'revision': currentRevision + 1,
       });
+      return currentRevision + 1;
     });
   }
 
@@ -329,19 +374,34 @@ class FirestorePinboardRepository implements PinboardRepository {
     required String itemId,
   }) async {
     final docRef = _collection(scopeId, paired: paired).doc(itemId);
-    String? storagePath;
-    await firestore.runTransaction((tx) async {
+    final paths = await firestore.runTransaction((tx) async {
       final snap = await tx.get(docRef);
-      if (!snap.exists) return;
-      final imageRef = snap.data()?['imageRef'] as String? ?? '';
-      if (imageRef.startsWith('cloud:')) {
-        storagePath = imageRef.substring('cloud:'.length);
+      if (!snap.exists) return <String>[];
+      final data = snap.data()!;
+      if (data['ownerId'] != ownerId) {
+        throw const LocalFailure('Chỉ người thêm ảnh được xóa.');
       }
       tx.delete(docRef);
+      final allowedPaths = paired
+          ? {
+              'pinboard/$scopeId/$itemId.jpg',
+              'pinboard/$scopeId/$itemId.png',
+              'pinboard/$scopeId/$itemId-thumb.jpg',
+            }
+          : {
+              'uploads/$ownerId/$itemId/image.jpg',
+              'uploads/$ownerId/$itemId-thumb/image.jpg',
+            };
+      return [data['imageRef'], data['thumbnailRef']]
+          .whereType<String>()
+          .where((path) => path.startsWith('cloud:'))
+          .map((path) => path.substring(6))
+          .where(allowedPaths.contains)
+          .toList();
     });
-    if (storagePath != null) {
+    for (final path in paths) {
       try {
-        await storage.ref(storagePath!).delete();
+        await storage.ref(path).delete();
       } catch (_) {
         // Storage cleanup best-effort after Firestore delete succeeds.
       }

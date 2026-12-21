@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+const pinboardExtent = 2400.0;
+
 class PinboardItem {
   const PinboardItem({
     required this.id,
@@ -14,6 +16,8 @@ class PinboardItem {
     required this.updatedAt,
     this.revision = 1,
     this.isSticker = false,
+    this.thumbnailRef,
+    this.dominantColor,
   });
 
   final String id;
@@ -28,6 +32,8 @@ class PinboardItem {
   final DateTime updatedAt;
   final int revision;
   final bool isSticker;
+  final String? thumbnailRef;
+  final int? dominantColor;
 
   PinboardItem copyWith({
     double? x,
@@ -43,6 +49,8 @@ class PinboardItem {
     ownerId: ownerId,
     imageRef: imageRef,
     isSticker: isSticker,
+    thumbnailRef: thumbnailRef,
+    dominantColor: dominantColor,
     x: x ?? this.x,
     y: y ?? this.y,
     scale: scale ?? this.scale,
@@ -57,6 +65,10 @@ class PinboardItem {
     'ownerId': ownerId,
     'imageRef': imageRef,
     'isSticker': isSticker,
+    'thumbnailRef': thumbnailRef,
+    'dominantColor': dominantColor,
+    'normalizedX': x / pinboardExtent,
+    'normalizedY': y / pinboardExtent,
     'x': x,
     'y': y,
     'scale': scale,
@@ -83,6 +95,8 @@ class PinboardItem {
       ownerId: data['ownerId'] as String? ?? '',
       imageRef: data['imageRef'] as String? ?? '',
       isSticker: data['isSticker'] as bool? ?? false,
+      thumbnailRef: data['thumbnailRef'] as String?,
+      dominantColor: (data['dominantColor'] as num?)?.toInt(),
       x: (data['x'] as num?)?.toDouble() ?? 1000.0,
       y: (data['y'] as num?)?.toDouble() ?? 1000.0,
       scale: (data['scale'] as num?)?.toDouble() ?? 1.0,
@@ -99,6 +113,8 @@ class PinboardItem {
     'ownerId': ownerId,
     'imageRef': imageRef,
     'isSticker': isSticker,
+    'thumbnailRef': thumbnailRef,
+    'dominantColor': dominantColor,
     'x': x,
     'y': y,
     'scale': scale,
@@ -114,6 +130,8 @@ class PinboardItem {
     ownerId: json['ownerId'] as String? ?? '',
     imageRef: json['imageRef'] as String? ?? '',
     isSticker: json['isSticker'] as bool? ?? false,
+    thumbnailRef: json['thumbnailRef'] as String?,
+    dominantColor: (json['dominantColor'] as num?)?.toInt(),
     x: (json['x'] as num?)?.toDouble() ?? 1000.0,
     y: (json['y'] as num?)?.toDouble() ?? 1000.0,
     scale: (json['scale'] as num?)?.toDouble() ?? 1.0,

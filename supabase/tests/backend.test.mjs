@@ -115,6 +115,23 @@ try {
   assert.equal(sharedSticker.x,100);
   assert.equal(await partner.rpc('annrh_media_access',[stickerPath]),true);
   assert.equal(await outsider.rpc('annrh_media_access',[stickerPath]),false);
+  const variant=randomUUID(),hdPath=`${a.id}/${variant}.jpg`,thumb=`${a.id}/${variant}-ab.jpg`;
+  for (const name of [hdPath,thumb]) {
+    await admin.query("insert into storage.objects(bucket_id,name,metadata) values('annrh-media',$1,$2)",
+      [name,JSON.stringify({mimetype:'image/jpeg',size:4096})]);
+  }
+  await assert.rejects(a.rpc('annrh_add_pin',[variant,hdPath,cid,600,1200,false,pinPath,0x883355]));
+  await a.rpc('annrh_add_pin',[variant,hdPath,cid,600,1200,false,thumb,0x883355]);
+  assert.equal(await partner.rpc('annrh_media_access',[thumb]),true);
+  assert.equal(await outsider.rpc('annrh_media_access',[thumb]),false);
+  assert.equal((await a.c.query('delete from storage.objects where name=$1',[thumb])).rowCount,0);
+  assert.equal((await partner.rpc('annrh_move_pin',[variant,1200,1800,1.25,0.3])).revision,2);
+  const optimized=(await partner.rpc('annrh_pins',[cid,true])).find(p=>p.id===variant);
+  assert.deepEqual([optimized.thumbnailRef,optimized.dominantColor,optimized.normalizedX,optimized.normalizedY],
+    ['supabase:'+thumb,0x883355,0.5,0.75]);
+  assert.equal((await a.rpc('annrh_delete_pin',[variant])).thumbnailPath,thumb);
+  assert.equal(await partner.rpc('annrh_media_access',[thumb]),false);
+  assert.equal((await a.c.query('delete from storage.objects where name=$1',[thumb])).rowCount,1);
   await assert.rejects(outsider.rpc('annrh_pins',[cid,true]));
   await assert.rejects(partner.rpc('annrh_delete_pin',[pin]));
   const room={id:'caro',coupleId:cid,kind:'caro',status:'playing',hostId:a.id,guestId:partner.id,

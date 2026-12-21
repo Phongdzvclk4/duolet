@@ -76,26 +76,30 @@ class PinboardController extends Notifier<AsyncValue<void>> {
         ),
   );
 
-  Future<bool> updateTransform({
+  Future<int?> updateTransform({
     required String itemId,
     required double x,
     required double y,
     required double scale,
     required double rotation,
-  }) => _guard(
-    (scope) => ref
-        .read(pinboardRepositoryProvider)
-        .updateTransform(
-          scopeId: scope.scopeId,
-          paired: scope.paired,
-          itemId: itemId,
-          actorId: scope.actorId,
-          x: x,
-          y: y,
-          scale: scale,
-          rotation: rotation,
-        ),
-  );
+  }) async {
+    int? revision;
+    await _guard((scope) async {
+      revision = await ref
+          .read(pinboardRepositoryProvider)
+          .updateTransform(
+            scopeId: scope.scopeId,
+            paired: scope.paired,
+            itemId: itemId,
+            actorId: scope.actorId,
+            x: x,
+            y: y,
+            scale: scale,
+            rotation: rotation,
+          );
+    });
+    return revision;
+  }
 
   Future<bool> deleteItem(String itemId) => _guard(
     (scope) => ref

@@ -23,7 +23,7 @@ class PhotoSpaceScreen extends ConsumerStatefulWidget {
 }
 
 class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
-  static const _canvasSize = 2400.0;
+  static const _canvasSize = pinboardExtent;
   static const _cardWidth = 172.0;
   static const _cardHeight = 204.0;
 
@@ -43,6 +43,8 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
   String? _selectedId;
   String? _draggingId;
   bool _overTrash = false;
+  bool _zoomed = false;
+  final _optimistic = <String, (PinboardItem, int?)>{};
 
   Offset? _liveOffset;
   double? _liveScale;
@@ -57,6 +59,104 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
     super.initState();
     _transform = TransformationController(
       Matrix4.translationValues(-820, -760, 0),
+    )..addListener(_updateZoom);
+  }
+
+  void _updateZoom() {
+    final zoomed =
+        _transform.value.getMaxScaleOnAxis() >= (_zoomed ? 1.35 : 1.55);
+    if (zoomed != _zoomed && mounted) setState(() => _zoomed = zoomed);
+  }
+
+  Future<void> _saveTransform(PinboardItem next) async {
+    if (ref.read(pinboardControllerProvider).isLoading) return;
+    setState(() => _optimistic[next.id] = (next, null));
+    final revision = await ref
+        .read(pinboardControllerProvider.notifier)
+        .updateTransform(
+          itemId: next.id,
+          x: next.x,
+          y: next.y,
+          scale: next.scale,
+          rotation: next.rotation,
+        );
+    if (!mounted || !identical(_optimistic[next.id]?.$1, next)) return;
+    final current = ref
+        .read(pinboardItemsProvider)
+        .asData
+        ?.value
+        .where((item) => item.id == next.id)
+        .firstOrNull;
+    setState(() {
+      if (revision == null ||
+          (current != null && current.revision >= revision)) {
+        _optimistic.remove(next.id);
+      } else {
+        _optimistic[next.id] = (next, revision);
+      }
+    });
+  }
+
+  Widget _pinImage(String ref, {BoxFit fit = BoxFit.cover}) {
+    if (ref.startsWith('cloud:') || ref.startsWith('supabase:')) {
+      return LocalPhoto(
+        filename: ref,
+        height: double.infinity,
+        fit: fit,
+        radius: 0,
+      );
+    }
+    return mediaImage(
+      ref,
+      width: double.infinity,
+      height: double.infinity,
+      fit: fit,
+      errorBuilder: (_, _, _) =>
+          const Center(child: Icon(Icons.broken_image_outlined)),
+    );
+  }
+
+  Widget _canvasPhoto(PinboardItem item, String imageRef) {
+    final thumbnail = item.thumbnailRef;
+    if (thumbnail == null ||
+        thumbnail == imageRef ||
+        (!imageRef.startsWith('supabase:') && !imageRef.startsWith('cloud:'))) {
+      return _pinImage(imageRef);
+    }
+    return Consumer(
+      builder: (context, ref, child) {
+        final hd = ref.watch(cloudPhotoProvider(imageRef));
+        return hd.hasValue ? _pinImage(imageRef) : child!;
+      },
+      child: _pinImage(thumbnail),
+    );
+  }
+
+  void _openPhoto(PinboardItem item) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                maxScale: 5,
+                child: _pinImage(item.imageRef, fit: BoxFit.contain),
+              ),
+            ),
+            Align(
+              alignment: Alignment.topRight,
+              child: IconButton(
+                tooltip: 'Đóng ảnh',
+                color: Colors.white,
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -264,6 +364,21 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(pinboardScopeProvider, (previous, next) {
+      if (previous != next) setState(_optimistic.clear);
+    });
+    ref.listen(pinboardItemsProvider, (_, next) {
+      final items = next.asData?.value;
+      if (items == null || _optimistic.isEmpty) return;
+      final revisions = {for (final item in items) item.id: item.revision};
+      setState(
+        () => _optimistic.removeWhere(
+          (id, pending) =>
+              pending.$2 != null &&
+              (revisions[id] == null || revisions[id]! >= pending.$2!),
+        ),
+      );
+    });
     ref.listen<AsyncValue<void>>(pinboardControllerProvider, (_, next) {
       if (next.hasError && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -591,9 +706,11 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
     );
   }
 
-  Widget _buildPinCard(PinboardItem item) {
+  Widget _buildPinCard(PinboardItem saved) {
+    final item = _optimistic[saved.id]?.$1 ?? saved;
     final isSelected = _selectedId == item.id;
     final isDragging = _draggingId == item.id;
+    final canEdit = !ref.read(pinboardControllerProvider).isLoading;
 
     final offset = isDragging && _liveOffset != null
         ? _liveOffset!
@@ -603,11 +720,19 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
     final rotation = isSelected && _liveRotation != null
         ? _liveRotation!
         : item.rotation;
+    final imageRef = (_zoomed || scale >= 1.55)
+        ? item.imageRef
+        : item.thumbnailRef ?? item.imageRef;
+    final color = item.dominantColor == null
+        ? const Color(0xFFFFF8EC)
+        : Color(0xFF000000 | item.dominantColor!);
 
     return Positioned(
+      key: ValueKey(item.id),
       left: offset.dx - _cardWidth / 2,
       top: offset.dy - _cardHeight / 2,
       child: GestureDetector(
+        onDoubleTap: _pendingImagePath == null ? () => _openPhoto(item) : null,
         onTap: () {
           if (_pendingIsSticker && _pendingImagePath != null) {
             _pinAt(offset);
@@ -619,13 +744,13 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
             _liveRotation = null;
           });
         },
-        onScaleStart: isSelected
+        onScaleStart: isSelected && canEdit
             ? (_) {
                 _gestureStartScale = item.scale;
                 _gestureStartRotation = item.rotation;
               }
             : null,
-        onScaleUpdate: isSelected
+        onScaleUpdate: isSelected && canEdit
             ? (details) {
                 if (details.pointerCount < 2) return;
                 setState(() {
@@ -637,7 +762,7 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                 });
               }
             : null,
-        onScaleEnd: isSelected
+        onScaleEnd: isSelected && canEdit
             ? (_) async {
                 final nextScale = _liveScale;
                 final nextRotation = _liveRotation;
@@ -646,27 +771,24 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                   _liveScale = null;
                   _liveRotation = null;
                 });
-                await ref
-                    .read(pinboardControllerProvider.notifier)
-                    .updateTransform(
-                      itemId: item.id,
-                      x: item.x,
-                      y: item.y,
-                      scale: nextScale ?? item.scale,
-                      rotation: nextRotation ?? item.rotation,
-                    );
+                await _saveTransform(
+                  item.copyWith(scale: nextScale, rotation: nextRotation),
+                );
               }
             : null,
-        onLongPressStart: (_) {
-          _dragStartItemOffset = Offset(item.x, item.y);
-          setState(() {
-            _draggingId = item.id;
-            _selectedId = item.id;
-            _liveOffset = _dragStartItemOffset;
-            _overTrash = false;
-          });
-        },
+        onLongPressStart: !canEdit
+            ? null
+            : (_) {
+                _dragStartItemOffset = Offset(item.x, item.y);
+                setState(() {
+                  _draggingId = item.id;
+                  _selectedId = item.id;
+                  _liveOffset = _dragStartItemOffset;
+                  _overTrash = false;
+                });
+              },
         onLongPressMoveUpdate: (details) {
+          if (_draggingId != item.id) return;
           final canvasScale = max(0.25, _transform.value.getMaxScaleOnAxis());
           final nextOffset =
               _dragStartItemOffset + details.offsetFromOrigin / canvasScale;
@@ -680,6 +802,7 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
           });
         },
         onLongPressEnd: (_) async {
+          if (_draggingId != item.id) return;
           final droppedInTrash = _overTrash;
           final droppedOffset = _liveOffset ?? Offset(item.x, item.y);
           setState(() {
@@ -693,15 +816,9 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                 .read(pinboardControllerProvider.notifier)
                 .deleteItem(item.id);
           } else {
-            await ref
-                .read(pinboardControllerProvider.notifier)
-                .updateTransform(
-                  itemId: item.id,
-                  x: droppedOffset.dx,
-                  y: droppedOffset.dy,
-                  scale: item.scale,
-                  rotation: item.rotation,
-                );
+            await _saveTransform(
+              item.copyWith(x: droppedOffset.dx, y: droppedOffset.dy),
+            );
           }
         },
         child: Transform.rotate(
@@ -716,14 +833,14 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
               decoration: BoxDecoration(
                 color: item.isSticker
                     ? Colors.transparent
-                    : const Color(0xFFFFF8EC),
+                    : Color.lerp(color, const Color(0xFFFFF8EC), .82),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isSelected
                       ? const Color(0xFF3E8BFF)
                       : item.isSticker
                       ? Colors.transparent
-                      : Colors.black12,
+                      : color.withValues(alpha: .65),
                   width: isSelected ? 3 : 1,
                 ),
                 boxShadow: item.isSticker
@@ -758,26 +875,7 @@ class _PhotoSpaceScreenState extends ConsumerState<PhotoSpaceScreen> {
                         Expanded(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child:
-                                item.imageRef.startsWith('cloud:') ||
-                                    item.imageRef.startsWith('supabase:')
-                                ? LocalPhoto(
-                                    filename: item.imageRef,
-                                    height: double.infinity,
-                                    fit: BoxFit.cover,
-                                  )
-                                : mediaImage(
-                                    item.imageRef,
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const Center(
-                                      child: Icon(
-                                        Icons.broken_image_outlined,
-                                        color: Colors.black45,
-                                      ),
-                                    ),
-                                  ),
+                            child: _canvasPhoto(item, imageRef),
                           ),
                         ),
                         const SizedBox(height: 5),

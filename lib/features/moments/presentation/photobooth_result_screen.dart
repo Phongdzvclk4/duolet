@@ -243,6 +243,7 @@ class _PhotoBoothResultScreenState
                 ),
                 const SizedBox(height: 10),
                 MomentDraftFields(
+                  photoPath: _photoPath,
                   caption: _caption,
                   location: _location,
                   busy: _busy || _published,

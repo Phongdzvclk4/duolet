@@ -104,25 +104,45 @@ class SupabaseRepository extends CloudRepository {
         kind.type == 'video' ? 'Video lớn hơn 50 MB.' : 'Ảnh lớn hơn 15 MB.',
       );
     }
-    final object = '$uid/$request.${kind.extension}';
+    final bytes = kind.type == 'image'
+        ? await compute(prepareUploadImage, path)
+        : await readMediaBytes(path);
+    return uploadPrepared(
+      uid,
+      request,
+      kind.extension,
+      kind.mime,
+      bytes,
+      timeout: Duration(seconds: kind.type == 'video' ? 90 : 30),
+    );
+  }
+
+  Future<String> uploadPrepared(
+    String uid,
+    String request,
+    String extension,
+    String mime,
+    Uint8List bytes, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    if (client.auth.currentUser?.id != uid) {
+      throw const LocalFailure('Tài khoản đã thay đổi.');
+    }
+    final object = '$uid/$request.$extension';
     try {
       final options = FileOptions(
-        contentType: kind.mime,
+        contentType: mime,
         upsert: false,
         cacheControl: '0',
       );
       final storage = client.storage.from(bucket);
       final operation = storage.uploadBinary(
         object,
-        kind.type == 'image'
-            ? await compute(prepareUploadImage, path)
-            : await readMediaBytes(path),
+        bytes,
         fileOptions: options,
         retryAttempts: 0,
       );
-      await operation.timeout(
-        Duration(seconds: kind.type == 'video' ? 90 : 30),
-      );
+      await operation.timeout(timeout);
     } on TimeoutException {
       throw const LocalFailure(
         'Chưa nhận được kết quả tải lên. Ảnh/video vẫn được giữ; hãy kiểm tra mạng và thử đăng lại.',

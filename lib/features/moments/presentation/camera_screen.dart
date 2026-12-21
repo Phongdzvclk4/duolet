@@ -517,6 +517,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                                 ),
                             ] else ...[
                               MomentDraftFields(
+                                photoPath: _photo,
                                 caption: _caption,
                                 location: _location,
                                 busy: _busy,
